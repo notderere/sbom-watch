@@ -1,0 +1,4 @@
+Case,Score,Decision,Detectors
+lodash 4.17.20->4.17.21 (CVE fix),0.0,pass,-
+lodash 4.17.21->4.17.20 (downgrade),8.4,review,cve_introduced
+express 4.18.2->4.19.2 (clean update),0.0,pass,-

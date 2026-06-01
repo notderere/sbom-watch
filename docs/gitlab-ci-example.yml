@@ -1,0 +1,37 @@
+# Example: integrating sbom-watch into your GitLab CI/CD pipeline
+# Add this stage AFTER your build stage generates an SBOM
+
+stages:
+  - build
+  - sbom_generate
+  - sbom_watch
+  - deploy
+
+sbom-generate:
+  stage: sbom_generate
+  image:
+    name: aquasec/trivy:latest
+    entrypoint: [""]
+  script:
+    - trivy fs --format cyclonedx --output sbom.json .
+  artifacts:
+    paths:
+      - sbom.json
+    expire_in: 30 days
+
+sbom-watch-diff:
+  stage: sbom_watch
+  image: python:3.12-slim
+  before_script:
+    - pip install sbom-watch
+  script:
+    # Supply sbom-baseline.json from the target branch as a downloaded artifact.
+    - sbom-watch ci diff sbom-baseline.json sbom.json --skip-enrichment --format sarif --output sbom-watch.sarif
+  artifacts:
+    reports:
+      sast: sbom-watch.sarif
+    paths:
+      - sbom-watch.sarif
+  allow_failure: false
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'

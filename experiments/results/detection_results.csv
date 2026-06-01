@@ -1,0 +1,7 @@
+Scenario,Expected Detector,Requires Enrichment,Offline Score,Offline Decision,Offline Detectors,Enriched Score,Enriched Decision,Enriched Detectors
+Typosquatting,typosquatting,False,15.0,block,typosquatting,15.0,block,typosquatting
+Maintainer Takeover,new_maintainer,True,0.0,pass,,9.1,review,new_maintainer
+Young Package,young_package,True,0.0,pass,,3.33,warn,young_package
+Transitive Burst,transitive_burst,False,3.2,warn,transitive_burst,3.2,warn,transitive_burst
+Dependency Confusion,dependency_confusion,False,15.0,block,dependency_confusion,15.0,block,dependency_confusion
+CVE Introduction,cve_introduced,True,0.0,pass,,8.4,review,cve_introduced

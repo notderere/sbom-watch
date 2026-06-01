@@ -1,0 +1,38 @@
+# sbom-watch policy configuration
+#
+# Every value below is optional; omitted keys fall back to the built-in
+# defaults shown here. Load this file with `--policy policy.yaml` (CLI) or
+# `load_policy("policy.yaml")` in code. Unknown keys are rejected.
+
+# Composite-risk severity weights (w_severity), correlated with CVSS bands.
+severity_weights:
+  critical: 10.0   # CVSS 9.0-10.0
+  high: 7.0        # CVSS 7.0-8.9
+  medium: 4.0      # CVSS 4.0-6.9
+  low: 2.0         # CVSS 0.1-3.9
+  info: 0.5
+
+# Per-detector weights (w_detector): prior confidence that a hit is a true positive.
+detector_weights:
+  typosquatting: 1.5
+  dependency_confusion: 1.5
+  new_maintainer: 1.3
+  cve_introduced: 1.2
+  young_package: 1.0
+  transitive_burst: 0.8
+
+# Decision thresholds on the aggregate composite Score.
+block_threshold: 15.0    # Score >= 15  -> BLOCK
+review_threshold: 8.0    # Score >= 8   -> REVIEW
+warn_threshold: 3.0      # Score >= 3   -> WARN
+diminishing_coefficient: 0.3  # contribution of finding i is divided by (1 + 0.3 * i)
+
+# Dependency-confusion: names matching these prefixes/regex patterns are flagged.
+internal_prefixes: []
+internal_patterns: []
+
+# Detector parameters.
+typosquatting_max_distance: 2      # max Levenshtein distance from a popular package
+young_max_age_days: 30             # packages younger than this (days) are flagged
+transitive_threshold: 10           # a direct dep pulling more than this many transitives
+maintainer_downloads_threshold: 10000  # new-maintainer fires only above this weekly-download floor

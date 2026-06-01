@@ -1,0 +1,52 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "serialNumber": "urn:uuid:bb000000-0000-0000-0000-000000000002",
+  "version": 2,
+  "metadata": {
+    "timestamp": "2026-05-26T11:00:00Z",
+    "tools": [{ "vendor": "sbom-watch", "name": "sbom-generator", "version": "1.0.0" }],
+    "component": {
+      "type": "application",
+      "name": "web-api",
+      "version": "2.1.0",
+      "purl": "pkg:npm/web-api@2.1.0"
+    }
+  },
+  "components": [
+    {
+      "type": "library",
+      "name": "express",
+      "version": "4.19.2",
+      "purl": "pkg:npm/express@4.19.2",
+      "bom-ref": "pkg:npm/express@4.19.2"
+    },
+    {
+      "type": "library",
+      "name": "cors",
+      "version": "2.8.5",
+      "purl": "pkg:npm/cors@2.8.5",
+      "bom-ref": "pkg:npm/cors@2.8.5"
+    },
+    {
+      "type": "library",
+      "name": "helmet",
+      "version": "7.1.0",
+      "purl": "pkg:npm/helmet@7.1.0",
+      "bom-ref": "pkg:npm/helmet@7.1.0"
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "pkg:npm/web-api@2.1.0",
+      "dependsOn": [
+        "pkg:npm/express@4.19.2",
+        "pkg:npm/cors@2.8.5",
+        "pkg:npm/helmet@7.1.0"
+      ]
+    },
+    { "ref": "pkg:npm/express@4.19.2", "dependsOn": [] },
+    { "ref": "pkg:npm/cors@2.8.5", "dependsOn": [] },
+    { "ref": "pkg:npm/helmet@7.1.0", "dependsOn": [] }
+  ]
+}

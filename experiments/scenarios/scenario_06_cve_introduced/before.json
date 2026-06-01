@@ -1,0 +1,115 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "serialNumber": "urn:uuid:f6a7b8c9-d0e1-2345-fabc-456789012345",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-05-20T10:00:00Z",
+    "tools": [
+      {
+        "vendor": "sbom-watch",
+        "name": "sbom-generator",
+        "version": "1.0.0"
+      }
+    ],
+    "component": {
+      "type": "application",
+      "name": "analytics-dashboard",
+      "version": "2.0.0",
+      "purl": "pkg:npm/analytics-dashboard@2.0.0"
+    }
+  },
+  "components": [
+    {
+      "type": "library",
+      "name": "express",
+      "version": "4.18.2",
+      "purl": "pkg:npm/express@4.18.2",
+      "bom-ref": "pkg:npm/express@4.18.2"
+    },
+    {
+      "type": "library",
+      "name": "pg",
+      "version": "8.11.3",
+      "purl": "pkg:npm/pg@8.11.3",
+      "bom-ref": "pkg:npm/pg@8.11.3"
+    },
+    {
+      "type": "library",
+      "name": "ioredis",
+      "version": "5.3.2",
+      "purl": "pkg:npm/ioredis@5.3.2",
+      "bom-ref": "pkg:npm/ioredis@5.3.2"
+    },
+    {
+      "type": "library",
+      "name": "dayjs",
+      "version": "1.11.10",
+      "purl": "pkg:npm/dayjs@1.11.10",
+      "bom-ref": "pkg:npm/dayjs@1.11.10"
+    },
+    {
+      "type": "library",
+      "name": "pino",
+      "version": "8.18.0",
+      "purl": "pkg:npm/pino@8.18.0",
+      "bom-ref": "pkg:npm/pino@8.18.0"
+    },
+    {
+      "type": "library",
+      "name": "joi",
+      "version": "17.12.1",
+      "purl": "pkg:npm/joi@17.12.1",
+      "bom-ref": "pkg:npm/joi@17.12.1"
+    },
+    {
+      "type": "library",
+      "name": "helmet",
+      "version": "7.1.0",
+      "purl": "pkg:npm/helmet@7.1.0",
+      "bom-ref": "pkg:npm/helmet@7.1.0"
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "pkg:npm/analytics-dashboard@2.0.0",
+      "dependsOn": [
+        "pkg:npm/express@4.18.2",
+        "pkg:npm/pg@8.11.3",
+        "pkg:npm/ioredis@5.3.2",
+        "pkg:npm/dayjs@1.11.10",
+        "pkg:npm/pino@8.18.0",
+        "pkg:npm/joi@17.12.1",
+        "pkg:npm/helmet@7.1.0"
+      ]
+    },
+    {
+      "ref": "pkg:npm/express@4.18.2",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/pg@8.11.3",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/ioredis@5.3.2",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/dayjs@1.11.10",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/pino@8.18.0",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/joi@17.12.1",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/helmet@7.1.0",
+      "dependsOn": []
+    }
+  ]
+}

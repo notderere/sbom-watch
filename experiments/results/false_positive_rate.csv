@@ -1,0 +1,8 @@
+Detector,Legitimate Cases,False Positives,FPR
+typosquatting,50,0,0.00%
+new_maintainer,20,0,0.00%
+young_package,15,0,0.00%
+dependency_confusion,30,0,0.00%
+transitive_burst,10,0,0.00%
+cve_introduced,20,0,0.00%
+TOTAL,145,0,0.00%

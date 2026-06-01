@@ -1,0 +1,58 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-05-25T10:00:00Z",
+    "tools": [
+      {
+        "name": "trivy",
+        "version": "0.58.0"
+      }
+    ],
+    "component": {
+      "name": "my-web-app",
+      "version": "1.1.0",
+      "type": "application"
+    }
+  },
+  "components": [
+    {
+      "type": "library",
+      "name": "requests",
+      "version": "2.32.0",
+      "purl": "pkg:pypi/requests@2.32.0",
+      "licenses": [{"license": {"id": "Apache-2.0"}}],
+      "hashes": [{"alg": "SHA-256", "content": "def456"}]
+    },
+    {
+      "type": "library",
+      "name": "flask",
+      "version": "3.0.0",
+      "purl": "pkg:pypi/flask@3.0.0",
+      "licenses": [{"license": {"id": "BSD-3-Clause"}}]
+    },
+    {
+      "type": "library",
+      "name": "requets",
+      "version": "1.0.0",
+      "purl": "pkg:pypi/requets@1.0.0"
+    },
+    {
+      "type": "library",
+      "name": "colorama",
+      "version": "0.4.6",
+      "purl": "pkg:pypi/colorama@0.4.6"
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "pkg:pypi/requests@2.32.0",
+      "dependsOn": ["pkg:pypi/urllib3@2.1.0", "pkg:pypi/certifi@2024.2.2"]
+    },
+    {
+      "ref": "pkg:pypi/flask@3.0.0",
+      "dependsOn": ["pkg:pypi/werkzeug@3.0.1", "pkg:pypi/jinja2@3.1.3"]
+    }
+  ]
+}

@@ -1,0 +1,335 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "serialNumber": "urn:uuid:d4e5f6a7-b8c9-0123-defa-234567890124",
+  "version": 2,
+  "metadata": {
+    "timestamp": "2026-05-25T10:00:00Z",
+    "tools": [
+      {
+        "vendor": "sbom-watch",
+        "name": "sbom-generator",
+        "version": "1.0.0"
+      }
+    ],
+    "component": {
+      "type": "application",
+      "name": "data-pipeline",
+      "version": "3.1.0",
+      "purl": "pkg:pypi/data-pipeline@3.1.0"
+    }
+  },
+  "components": [
+    {
+      "type": "library",
+      "name": "pandas",
+      "version": "2.2.0",
+      "purl": "pkg:pypi/pandas@2.2.0",
+      "bom-ref": "pkg:pypi/pandas@2.2.0"
+    },
+    {
+      "type": "library",
+      "name": "numpy",
+      "version": "1.26.3",
+      "purl": "pkg:pypi/numpy@1.26.3",
+      "bom-ref": "pkg:pypi/numpy@1.26.3"
+    },
+    {
+      "type": "library",
+      "name": "sqlalchemy",
+      "version": "2.0.27",
+      "purl": "pkg:pypi/sqlalchemy@2.0.27",
+      "bom-ref": "pkg:pypi/sqlalchemy@2.0.27"
+    },
+    {
+      "type": "library",
+      "name": "click",
+      "version": "8.1.7",
+      "purl": "pkg:pypi/click@8.1.7",
+      "bom-ref": "pkg:pypi/click@8.1.7"
+    },
+    {
+      "type": "library",
+      "name": "pyyaml",
+      "version": "6.0.1",
+      "purl": "pkg:pypi/pyyaml@6.0.1",
+      "bom-ref": "pkg:pypi/pyyaml@6.0.1"
+    },
+    {
+      "type": "library",
+      "name": "boto3",
+      "version": "1.34.34",
+      "purl": "pkg:pypi/boto3@1.34.34",
+      "bom-ref": "pkg:pypi/boto3@1.34.34"
+    },
+    {
+      "type": "library",
+      "name": "mega-framework",
+      "version": "1.0.0",
+      "purl": "pkg:pypi/mega-framework@1.0.0",
+      "bom-ref": "pkg:pypi/mega-framework@1.0.0"
+    },
+    {
+      "type": "library",
+      "name": "mega-core",
+      "version": "1.0.0",
+      "purl": "pkg:pypi/mega-core@1.0.0",
+      "bom-ref": "pkg:pypi/mega-core@1.0.0"
+    },
+    {
+      "type": "library",
+      "name": "mega-utils",
+      "version": "1.0.0",
+      "purl": "pkg:pypi/mega-utils@1.0.0",
+      "bom-ref": "pkg:pypi/mega-utils@1.0.0"
+    },
+    {
+      "type": "library",
+      "name": "mega-http",
+      "version": "1.0.0",
+      "purl": "pkg:pypi/mega-http@1.0.0",
+      "bom-ref": "pkg:pypi/mega-http@1.0.0"
+    },
+    {
+      "type": "library",
+      "name": "mega-auth",
+      "version": "1.0.0",
+      "purl": "pkg:pypi/mega-auth@1.0.0",
+      "bom-ref": "pkg:pypi/mega-auth@1.0.0"
+    },
+    {
+      "type": "library",
+      "name": "mega-db",
+      "version": "1.0.0",
+      "purl": "pkg:pypi/mega-db@1.0.0",
+      "bom-ref": "pkg:pypi/mega-db@1.0.0"
+    },
+    {
+      "type": "library",
+      "name": "mega-cache",
+      "version": "1.0.0",
+      "purl": "pkg:pypi/mega-cache@1.0.0",
+      "bom-ref": "pkg:pypi/mega-cache@1.0.0"
+    },
+    {
+      "type": "library",
+      "name": "mega-queue",
+      "version": "1.0.0",
+      "purl": "pkg:pypi/mega-queue@1.0.0",
+      "bom-ref": "pkg:pypi/mega-queue@1.0.0"
+    },
+    {
+      "type": "library",
+      "name": "mega-logging",
+      "version": "1.0.0",
+      "purl": "pkg:pypi/mega-logging@1.0.0",
+      "bom-ref": "pkg:pypi/mega-logging@1.0.0"
+    },
+    {
+      "type": "library",
+      "name": "mega-config",
+      "version": "1.0.0",
+      "purl": "pkg:pypi/mega-config@1.0.0",
+      "bom-ref": "pkg:pypi/mega-config@1.0.0"
+    },
+    {
+      "type": "library",
+      "name": "mega-events",
+      "version": "1.0.0",
+      "purl": "pkg:pypi/mega-events@1.0.0",
+      "bom-ref": "pkg:pypi/mega-events@1.0.0"
+    },
+    {
+      "type": "library",
+      "name": "mega-serializer",
+      "version": "1.0.0",
+      "purl": "pkg:pypi/mega-serializer@1.0.0",
+      "bom-ref": "pkg:pypi/mega-serializer@1.0.0"
+    },
+    {
+      "type": "library",
+      "name": "mega-validator",
+      "version": "1.0.0",
+      "purl": "pkg:pypi/mega-validator@1.0.0",
+      "bom-ref": "pkg:pypi/mega-validator@1.0.0"
+    },
+    {
+      "type": "library",
+      "name": "mega-crypto",
+      "version": "1.0.0",
+      "purl": "pkg:pypi/mega-crypto@1.0.0",
+      "bom-ref": "pkg:pypi/mega-crypto@1.0.0"
+    },
+    {
+      "type": "library",
+      "name": "mega-i18n",
+      "version": "1.0.0",
+      "purl": "pkg:pypi/mega-i18n@1.0.0",
+      "bom-ref": "pkg:pypi/mega-i18n@1.0.0"
+    },
+    {
+      "type": "library",
+      "name": "mega-scheduler",
+      "version": "1.0.0",
+      "purl": "pkg:pypi/mega-scheduler@1.0.0",
+      "bom-ref": "pkg:pypi/mega-scheduler@1.0.0"
+    },
+    {
+      "type": "library",
+      "name": "mega-migrations",
+      "version": "1.0.0",
+      "purl": "pkg:pypi/mega-migrations@1.0.0",
+      "bom-ref": "pkg:pypi/mega-migrations@1.0.0"
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "pkg:pypi/data-pipeline@3.1.0",
+      "dependsOn": [
+        "pkg:pypi/pandas@2.2.0",
+        "pkg:pypi/numpy@1.26.3",
+        "pkg:pypi/sqlalchemy@2.0.27",
+        "pkg:pypi/click@8.1.7",
+        "pkg:pypi/pyyaml@6.0.1",
+        "pkg:pypi/boto3@1.34.34",
+        "pkg:pypi/mega-framework@1.0.0"
+      ]
+    },
+    {
+      "ref": "pkg:pypi/pandas@2.2.0",
+      "dependsOn": [
+        "pkg:pypi/numpy@1.26.3"
+      ]
+    },
+    {
+      "ref": "pkg:pypi/numpy@1.26.3",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:pypi/sqlalchemy@2.0.27",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:pypi/click@8.1.7",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:pypi/pyyaml@6.0.1",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:pypi/boto3@1.34.34",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:pypi/mega-framework@1.0.0",
+      "dependsOn": [
+        "pkg:pypi/mega-core@1.0.0",
+        "pkg:pypi/mega-utils@1.0.0",
+        "pkg:pypi/mega-http@1.0.0",
+        "pkg:pypi/mega-auth@1.0.0",
+        "pkg:pypi/mega-db@1.0.0",
+        "pkg:pypi/mega-cache@1.0.0",
+        "pkg:pypi/mega-queue@1.0.0",
+        "pkg:pypi/mega-logging@1.0.0",
+        "pkg:pypi/mega-config@1.0.0",
+        "pkg:pypi/mega-events@1.0.0",
+        "pkg:pypi/mega-serializer@1.0.0",
+        "pkg:pypi/mega-validator@1.0.0",
+        "pkg:pypi/mega-crypto@1.0.0",
+        "pkg:pypi/mega-i18n@1.0.0",
+        "pkg:pypi/mega-scheduler@1.0.0",
+        "pkg:pypi/mega-migrations@1.0.0"
+      ]
+    },
+    {
+      "ref": "pkg:pypi/mega-core@1.0.0",
+      "dependsOn": [
+        "pkg:pypi/mega-utils@1.0.0",
+        "pkg:pypi/mega-config@1.0.0"
+      ]
+    },
+    {
+      "ref": "pkg:pypi/mega-utils@1.0.0",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:pypi/mega-http@1.0.0",
+      "dependsOn": [
+        "pkg:pypi/mega-core@1.0.0"
+      ]
+    },
+    {
+      "ref": "pkg:pypi/mega-auth@1.0.0",
+      "dependsOn": [
+        "pkg:pypi/mega-crypto@1.0.0",
+        "pkg:pypi/mega-core@1.0.0"
+      ]
+    },
+    {
+      "ref": "pkg:pypi/mega-db@1.0.0",
+      "dependsOn": [
+        "pkg:pypi/mega-core@1.0.0",
+        "pkg:pypi/mega-migrations@1.0.0"
+      ]
+    },
+    {
+      "ref": "pkg:pypi/mega-cache@1.0.0",
+      "dependsOn": [
+        "pkg:pypi/mega-core@1.0.0"
+      ]
+    },
+    {
+      "ref": "pkg:pypi/mega-queue@1.0.0",
+      "dependsOn": [
+        "pkg:pypi/mega-events@1.0.0"
+      ]
+    },
+    {
+      "ref": "pkg:pypi/mega-logging@1.0.0",
+      "dependsOn": [
+        "pkg:pypi/mega-config@1.0.0"
+      ]
+    },
+    {
+      "ref": "pkg:pypi/mega-config@1.0.0",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:pypi/mega-events@1.0.0",
+      "dependsOn": [
+        "pkg:pypi/mega-core@1.0.0"
+      ]
+    },
+    {
+      "ref": "pkg:pypi/mega-serializer@1.0.0",
+      "dependsOn": [
+        "pkg:pypi/mega-validator@1.0.0"
+      ]
+    },
+    {
+      "ref": "pkg:pypi/mega-validator@1.0.0",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:pypi/mega-crypto@1.0.0",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:pypi/mega-i18n@1.0.0",
+      "dependsOn": [
+        "pkg:pypi/mega-config@1.0.0"
+      ]
+    },
+    {
+      "ref": "pkg:pypi/mega-scheduler@1.0.0",
+      "dependsOn": [
+        "pkg:pypi/mega-queue@1.0.0"
+      ]
+    },
+    {
+      "ref": "pkg:pypi/mega-migrations@1.0.0",
+      "dependsOn": []
+    }
+  ]
+}
