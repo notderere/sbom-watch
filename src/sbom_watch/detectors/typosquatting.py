@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import json
+import logging
 import re
-from pathlib import Path
+from importlib import resources
 
 from Levenshtein import distance as levenshtein_distance
 
@@ -15,7 +16,12 @@ from sbom_watch.models import (
     Severity,
 )
 
-DATA_DIR = Path(__file__).parent.parent.parent.parent / "data"
+logger = logging.getLogger(__name__)
+
+# Ecosystems that ship a popular-package list inside the package. A repo-root
+# data directory would silently vanish in an installed wheel and disable the
+# detector; package data survives installation.
+_BUNDLED_ECOSYSTEMS = frozenset({"npm", "pypi"})
 
 _popular_packages: dict[str, list[str]] = {}
 
@@ -41,11 +47,20 @@ def _base_score_for_distance(dist: int) -> float:
 
 def _load_popular(ecosystem: str) -> list[str]:
     if ecosystem not in _popular_packages:
-        path = DATA_DIR / f"popular_{ecosystem}.json"
-        if path.exists():
-            _popular_packages[ecosystem] = json.loads(path.read_text())
-        else:
-            _popular_packages[ecosystem] = []
+        loaded: list[str] = []
+        resource = resources.files("sbom_watch") / "data" / f"popular_{ecosystem}.json"
+        try:
+            loaded = json.loads(resource.read_text(encoding="utf-8"))
+        except (FileNotFoundError, OSError, ValueError) as exc:
+            if ecosystem in _BUNDLED_ECOSYSTEMS:
+                # Never disable the detector silently for an ecosystem that is
+                # supposed to have data.
+                logger.warning(
+                    "Popular-package list for %r unavailable (%s); "
+                    "typosquatting detection disabled for this ecosystem",
+                    ecosystem, exc,
+                )
+        _popular_packages[ecosystem] = loaded
     return list(_popular_packages[ecosystem])
 
 
