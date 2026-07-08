@@ -64,6 +64,8 @@ async def test_pypi_enrichment_extracts_release_owner_and_repository() -> None:
     published = (datetime.now(UTC) - timedelta(days=4)).isoformat()
 
     def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "pypistats.org":
+            return httpx.Response(200, json={"data": {"last_week": 54321}})
         assert str(request.url).endswith("/pypi/demo/json")
         return httpx.Response(
             200,
@@ -87,6 +89,24 @@ async def test_pypi_enrichment_extracts_release_owner_and_repository() -> None:
     assert result.repository_url == "https://github.com/acme/demo"
     assert result.last_versions == ("0.9", "1.0")
     assert result.age_days >= 3
+    assert result.weekly_downloads == 54321
+
+
+@pytest.mark.asyncio
+async def test_pypi_download_stats_failure_does_not_poison_enrichment() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "pypistats.org":
+            return httpx.Response(200, text="not json at all")
+        return httpx.Response(
+            200,
+            json={"info": {"author": "a"}, "releases": {}},
+        )
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        result = await enrich_pypi("demo", "1.0", client)
+
+    assert result.weekly_downloads == 0
+    assert result.maintainers == ("a",)
 
 
 @pytest.mark.asyncio

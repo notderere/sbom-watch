@@ -78,6 +78,11 @@ class Component:
     def __post_init__(self) -> None:
         object.__setattr__(self, "hashes", _freeze_dict(self.hashes))
 
+    def __hash__(self) -> int:
+        # The dataclass-generated hash would TypeError on the mappingproxy
+        # `hashes` field; hash on the identity-carrying immutable fields.
+        return hash((self.name, self.version, self.package_url, self.ecosystem))
+
     @property
     def key(self) -> str:
         return f"{self.ecosystem}:{self.name}"

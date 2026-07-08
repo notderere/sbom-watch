@@ -29,6 +29,33 @@ def test_score_applies_base_score():
     assert score_finding(f) == 3.33
 
 
+def test_zero_base_score_stays_zero():
+    # A detector-assigned confidence of 0.0 must not be silently promoted to
+    # full confidence by a falsy check.
+    f = Finding(
+        severity=Severity.CRITICAL,
+        detector_type=DetectorType.TYPOSQUATTING,
+        component_name="x",
+        ecosystem="npm",
+        message="zero confidence",
+        base_score=0.0,
+    )
+    assert score_finding(f) == 0.0
+
+
+def test_out_of_range_base_score_is_clamped():
+    f = Finding(
+        severity=Severity.MEDIUM,
+        detector_type=DetectorType.YOUNG_PACKAGE,
+        component_name="x",
+        ecosystem="npm",
+        message="overconfident",
+        base_score=3.5,
+    )
+    # MEDIUM(4.0) * weight(1.0) * clamp(3.5 -> 1.0)
+    assert score_finding(f) == 4.0
+
+
 def test_base_score_defaults_to_one():
     f = Finding(
         severity=Severity.CRITICAL,

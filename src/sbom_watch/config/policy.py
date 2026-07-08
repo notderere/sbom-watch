@@ -9,11 +9,12 @@ root for the documented default values).
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import Any
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from sbom_watch.models import DetectorType, Severity
 
@@ -59,6 +60,31 @@ class PolicyConfig(BaseModel):
     young_max_age_days: int = 30
     transitive_threshold: int = 10
     maintainer_downloads_threshold: int = 10_000
+
+    @model_validator(mode="after")
+    def _validate_consistency(self) -> PolicyConfig:
+        if not (self.block_threshold >= self.review_threshold >= self.warn_threshold >= 0):
+            raise ValueError(
+                "Decision thresholds must satisfy block >= review >= warn >= 0 "
+                f"(got block={self.block_threshold}, review={self.review_threshold}, "
+                f"warn={self.warn_threshold})"
+            )
+        if self.diminishing_coefficient < 0:
+            raise ValueError("diminishing_coefficient must be >= 0")
+        for name, value in (
+            ("typosquatting_max_distance", self.typosquatting_max_distance),
+            ("young_max_age_days", self.young_max_age_days),
+            ("transitive_threshold", self.transitive_threshold),
+            ("maintainer_downloads_threshold", self.maintainer_downloads_threshold),
+        ):
+            if value < 1:
+                raise ValueError(f"{name} must be >= 1 (got {value})")
+        for pattern in self.internal_patterns:
+            try:
+                re.compile(pattern)
+            except re.error as exc:
+                raise ValueError(f"Invalid internal_patterns regex {pattern!r}: {exc}") from exc
+        return self
 
     def severity_weight(self, severity: Severity) -> float:
         return self.severity_weights.get(severity.value, 1.0)

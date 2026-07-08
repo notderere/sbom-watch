@@ -8,6 +8,7 @@ import httpx
 from tenacity import retry, stop_after_attempt, wait_exponential
 
 from sbom_watch.enrichers.cvss import cvss_base_score
+from sbom_watch.enrichers.retry_policy import retry_on_transient
 from sbom_watch.models import Advisory, Severity
 
 OSV_API = "https://api.osv.dev/v1/query"
@@ -22,7 +23,7 @@ ECOSYSTEM_MAP = {
 }
 
 
-@retry(stop=stop_after_attempt(3), wait=wait_exponential(min=1, max=10))
+@retry(retry=retry_on_transient, stop=stop_after_attempt(3), wait=wait_exponential(min=1, max=10))
 async def query_osv(
     name: str, version: str, ecosystem: str, client: httpx.AsyncClient
 ) -> tuple[Advisory, ...]:

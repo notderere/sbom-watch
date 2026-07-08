@@ -33,6 +33,25 @@ def test_full_pipeline_offline():
     assert len(report.diff.version_changes) == 1
 
 
+def test_crashing_detector_does_not_abort_pipeline(monkeypatch):
+    """One raising detector must not discard every other detector's findings."""
+    def _boom(*args, **kwargs):
+        raise RuntimeError("detector exploded")
+
+    monkeypatch.setattr(pipeline, "detect_dependency_confusion", _boom)
+    report = asyncio.run(
+        run_pipeline(
+            FIXTURES / "sbom_v1.json",
+            FIXTURES / "sbom_v2.json",
+            skip_enrichment=True,
+        )
+    )
+    # The typosquatting finding from the other detector must survive.
+    assert any(
+        f.detector_type == DetectorType.TYPOSQUATTING for f in report.findings
+    )
+
+
 def test_typosquatting_detected_in_pipeline():
     report = asyncio.run(
         run_pipeline(

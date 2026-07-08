@@ -52,6 +52,23 @@ def test_load_policy_empty_file_returns_default(tmp_path):
     assert load_policy(policy_file) == DEFAULT_POLICY
 
 
+def test_rejects_inverted_thresholds():
+    # A policy.yaml with review above block would silently disable blocking;
+    # it must fail fast at load time.
+    with pytest.raises(ValueError, match="block >= review >= warn"):
+        PolicyConfig(block_threshold=5.0, review_threshold=8.0, warn_threshold=3.0)
+
+
+def test_rejects_negative_detector_params():
+    with pytest.raises(ValueError, match="transitive_threshold"):
+        PolicyConfig(transitive_threshold=0)
+
+
+def test_rejects_invalid_internal_pattern_regex():
+    with pytest.raises(ValueError, match="internal_patterns"):
+        PolicyConfig(internal_patterns=("[unclosed",))
+
+
 def test_repository_policy_yaml_is_valid():
     """The committed policy.yaml must load and match the documented defaults."""
     from pathlib import Path

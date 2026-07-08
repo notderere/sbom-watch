@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+from collections.abc import Callable
 from pathlib import Path
 
 import httpx
@@ -127,31 +128,52 @@ async def run_pipeline_from_docs(
 
     all_findings: list[Finding] = []
 
-    all_findings.extend(detect_typosquatting(
+    all_findings.extend(_run_detector(
+        "typosquatting", detect_typosquatting,
         diff.added, max_distance=policy.typosquatting_max_distance,
     ))
-    all_findings.extend(detect_dependency_confusion(
+    all_findings.extend(_run_detector(
+        "dependency_confusion", detect_dependency_confusion,
         diff.added,
         internal_prefixes=list(policy.internal_prefixes),
         internal_patterns=list(policy.internal_patterns),
     ))
-    all_findings.extend(detect_young_packages(
+    all_findings.extend(_run_detector(
+        "young_package", detect_young_packages,
         diff.added, new_enrichments, max_age_days=policy.young_max_age_days,
     ))
-    all_findings.extend(detect_transitive_burst(
+    all_findings.extend(_run_detector(
+        "transitive_burst", detect_transitive_burst,
         diff.added, new_sbom, threshold=policy.transitive_threshold,
     ))
-    all_findings.extend(detect_cve_introduced(
+    all_findings.extend(_run_detector(
+        "cve_introduced", detect_cve_introduced,
         diff.added, diff.version_changes, new_enrichments, prev_enrichments,
     ))
 
     if new_enrichments or prev_enrichments:
-        all_findings.extend(detect_new_maintainer(
+        all_findings.extend(_run_detector(
+            "new_maintainer", detect_new_maintainer,
             diff.version_changes, prev_enrichments, new_enrichments,
             downloads_threshold=policy.maintainer_downloads_threshold,
         ))
 
     return build_report(diff, tuple(all_findings), config=policy)
+
+
+def _run_detector(
+    name: str,
+    detector: Callable[..., list[Finding]],
+    *args: object,
+    **kwargs: object,
+) -> list[Finding]:
+    """Isolate detector failures: one crashing detector must not abort the run
+    and discard every other detector's findings."""
+    try:
+        return detector(*args, **kwargs)
+    except Exception:
+        logger.exception("Detector %r failed; its findings are skipped", name)
+        return []
 
 
 ENRICHER_MAP = {

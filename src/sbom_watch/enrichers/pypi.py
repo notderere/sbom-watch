@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from datetime import UTC, datetime
 from typing import Any, cast
 from urllib.parse import quote
@@ -9,12 +10,15 @@ from urllib.parse import quote
 import httpx
 from tenacity import retry, stop_after_attempt, wait_exponential
 
+from sbom_watch.enrichers.retry_policy import retry_on_transient
 from sbom_watch.models import EnrichmentResult
 
+logger = logging.getLogger(__name__)
 
-@retry(stop=stop_after_attempt(3), wait=wait_exponential(min=1, max=10))
+
+@retry(retry=retry_on_transient, stop=stop_after_attempt(3), wait=wait_exponential(min=1, max=10))
 async def enrich_pypi(name: str, version: str, client: httpx.AsyncClient) -> EnrichmentResult:
-    resp = await client.get(f"https://pypi.org/pypi/{quote(name, safe='')}/json")
+    resp = await client.get(f"https://pypi.org/pypi/{quote(name, safe='')}/json", timeout=10.0)
     resp.raise_for_status()
     data = resp.json()
 
@@ -30,6 +34,10 @@ async def enrich_pypi(name: str, version: str, client: httpx.AsyncClient) -> Enr
             publish_date = upload_time
             try:
                 pub_dt = datetime.fromisoformat(upload_time.replace("Z", "+00:00"))
+                if pub_dt.tzinfo is None:
+                    # Naive timestamps would make the aware subtraction below
+                    # raise TypeError; assume UTC.
+                    pub_dt = pub_dt.replace(tzinfo=UTC)
                 age_days = (datetime.now(UTC) - pub_dt).days
             except ValueError:
                 pass
@@ -53,13 +61,38 @@ async def enrich_pypi(name: str, version: str, client: httpx.AsyncClient) -> Enr
             repo_url = candidate
             break
 
+    downloads = await _fetch_weekly_downloads(name, client)
+
     return EnrichmentResult(
         component_name=name,
         ecosystem="pypi",
         version=version,
         publish_date=publish_date,
         maintainers=maintainers,
+        weekly_downloads=downloads,
         repository_url=repo_url,
         last_versions=last_versions,
         age_days=age_days,
     )
+
+
+async def _fetch_weekly_downloads(name: str, client: httpx.AsyncClient) -> int:
+    """Best-effort weekly download count from pypistats.org.
+
+    PyPI's own JSON API carries no download statistics, which previously left
+    ``weekly_downloads`` at 0 for every PyPI package and permanently gated off
+    the new-maintainer detector for the whole ecosystem. Failures return 0
+    ("unknown") and must never poison the main enrichment.
+    """
+    try:
+        resp = await client.get(
+            f"https://pypistats.org/api/packages/{quote(name, safe='')}/recent",
+            params={"period": "week"},
+            timeout=5.0,
+        )
+        if resp.status_code == 200:
+            raw = resp.json().get("data", {}).get("last_week", 0)
+            return int(raw or 0)
+    except (httpx.HTTPError, ValueError, TypeError) as exc:
+        logger.debug("Download stats unavailable for %s: %s", name, exc)
+    return 0

@@ -11,12 +11,14 @@ from sbom_watch.models import Component, SBOMDocument, SBOMFormat, SBOMMetadata
 
 def parse_cyclonedx(source: str | Path) -> SBOMDocument:
     path = Path(source)
-    data = json.loads(path.read_text(encoding="utf-8"))
-    return _parse_dict(data)
+    return parse_cyclonedx_str(path.read_text(encoding="utf-8"))
 
 
 def parse_cyclonedx_str(content: str) -> SBOMDocument:
-    data = json.loads(content)
+    try:
+        data = json.loads(content)
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"Malformed CycloneDX document: invalid JSON ({exc})") from exc
     return _parse_dict(data)
 
 
@@ -48,11 +50,7 @@ def _parse_dict(data: Any) -> SBOMDocument:
     components_raw = data.get("components", [])
     if not isinstance(components_raw, list):
         raise ValueError("Malformed CycloneDX document: 'components' must be a list")
-    components = tuple(
-        _parse_component(cast(dict[str, Any], c))
-        for c in cast(list[Any], components_raw)
-        if isinstance(c, dict)
-    )
+    components = tuple(_flatten_components(cast(list[Any], components_raw)))
 
     deps_raw = data.get("dependencies", [])
     deps_list: list[Any] = cast(list[Any], deps_raw) if isinstance(deps_raw, list) else []
@@ -118,11 +116,34 @@ def _dict_items(value: Any) -> list[dict[str, Any]]:
     return result
 
 
+def _flatten_components(raw_components: list[Any]) -> list[Component]:
+    """Parse a component list, recursing into nested sub-assemblies.
+
+    CycloneDX allows a component to carry its own ``components`` list
+    (assemblies); those nested entries are real dependencies and must not be
+    silently dropped.
+    """
+    result: list[Component] = []
+    for entry in raw_components:
+        if not isinstance(entry, dict):
+            continue
+        entry_dict = cast("dict[str, Any]", entry)
+        result.append(_parse_component(entry_dict))
+        nested = entry_dict.get("components")
+        if isinstance(nested, list):
+            result.extend(_flatten_components(cast("list[Any]", nested)))
+    return result
+
+
 def _parse_component(comp: dict[str, Any]) -> Component:
     # Untrusted JSON: coerce scalars to str and guard list fields so a malformed
     # SBOM fails cleanly (or is ignored) instead of raising AttributeError.
     purl: str = str(comp.get("purl") or "")
-    ecosystem = _ecosystem_from_purl(purl) or str(comp.get("type") or "")
+    # Ecosystem comes exclusively from the purl type. Falling back to the
+    # CycloneDX component *type* ("library", "application", ...) would mix two
+    # unrelated taxonomies into the diff identity key and flip a component's
+    # identity depending on whether its generator emitted a purl.
+    ecosystem = _ecosystem_from_purl(purl)
     licenses = tuple(_extract_license(lic) for lic in _dict_items(comp.get("licenses")))
     hashes = {
         str(h["alg"]): str(h["content"])
@@ -186,8 +207,10 @@ def _parse_dependencies(deps: list[Any]) -> dict[str, tuple[str, ...]]:
         dep_dict = cast(dict[str, Any], dep)
         ref = str(dep_dict.get("ref", ""))
         depends_on_raw = dep_dict.get("dependsOn", [])
+        # Only string refs are valid; stringifying dicts/numbers would invent
+        # bogus graph nodes from malformed input.
         depends_on = (
-            tuple(str(d) for d in cast(list[Any], depends_on_raw))
+            tuple(d for d in cast(list[Any], depends_on_raw) if isinstance(d, str))
             if isinstance(depends_on_raw, list)
             else ()
         )

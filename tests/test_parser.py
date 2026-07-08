@@ -157,6 +157,61 @@ def test_parse_tolerates_malformed_component_fields() -> None:
     assert comp.external_refs == ()
 
 
+def test_rejects_invalid_json() -> None:
+    with pytest.raises(ValueError, match="invalid JSON"):
+        parse_cyclonedx_str("{not valid json")
+
+
+def test_parses_nested_component_assemblies() -> None:
+    """CycloneDX components may nest sub-components; they must be flattened."""
+    content = json.dumps({
+        "bomFormat": "CycloneDX",
+        "specVersion": "1.6",
+        "components": [{
+            "name": "bundle",
+            "version": "1.0",
+            "purl": "pkg:npm/bundle@1.0",
+            "components": [
+                {"name": "inner", "version": "2.0", "purl": "pkg:npm/inner@2.0"},
+                {
+                    "name": "middle", "version": "3.0", "purl": "pkg:npm/middle@3.0",
+                    "components": [
+                        {"name": "deep", "version": "4.0", "purl": "pkg:npm/deep@4.0"},
+                    ],
+                },
+            ],
+        }],
+    })
+    doc = parse_cyclonedx_str(content)
+    names = {c.name for c in doc.components}
+    assert names == {"bundle", "inner", "middle", "deep"}
+
+
+def test_ecosystem_comes_only_from_purl() -> None:
+    """The CycloneDX component *type* ('library') is not an ecosystem and must
+    not leak into the diff identity key when the purl is absent."""
+    content = json.dumps({
+        "bomFormat": "CycloneDX",
+        "specVersion": "1.6",
+        "components": [{"name": "no-purl-lib", "version": "1.0", "type": "library"}],
+    })
+    doc = parse_cyclonedx_str(content)
+    assert doc.components[0].ecosystem == ""
+
+
+def test_dependencies_drop_non_string_depends_on_entries() -> None:
+    content = json.dumps({
+        "bomFormat": "CycloneDX",
+        "specVersion": "1.6",
+        "components": [],
+        "dependencies": [
+            {"ref": "root", "dependsOn": ["ok-ref", {"ref": "bogus"}, 42, None]},
+        ],
+    })
+    doc = parse_cyclonedx_str(content)
+    assert doc.dependencies["root"] == ("ok-ref",)
+
+
 def test_parse_drops_null_license_values() -> None:
     raw = json.dumps(
         {

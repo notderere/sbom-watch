@@ -24,9 +24,12 @@ def detect_transitive_burst(
     for comp in direct_added:
         transitive_count = _count_transitives(comp.graph_ref, new_sbom.dependencies)
         if transitive_count > threshold:
-            # Confidence grows with how far the count exceeds the threshold,
-            # capped at 1.0 once it reaches the threshold size.
-            base_score = min(1.0, transitive_count / threshold) if threshold > 0 else 1.0
+            # Confidence grows with how far the count exceeds the threshold:
+            # just above the threshold scores ~0.5, and it saturates at 1.0
+            # once the count reaches twice the threshold. (Scaling against
+            # the trigger threshold itself would always yield 1.0, because
+            # this branch only runs when count > threshold.)
+            base_score = min(1.0, transitive_count / (2 * threshold)) if threshold > 0 else 1.0
             findings.append(
                 Finding(
                     severity=Severity.MEDIUM,

@@ -1,5 +1,7 @@
 """Tests for all detectors."""
 
+import pytest
+
 from sbom_watch.detectors.cve_introduced import detect_cve_introduced
 from sbom_watch.detectors.dependency_confusion import detect_dependency_confusion
 from sbom_watch.detectors.new_maintainer import detect_new_maintainer
@@ -20,8 +22,16 @@ from sbom_watch.models import (
 
 
 class TestTyposquatting:
-    def setup_method(self):
+    @pytest.fixture(autouse=True)
+    def _isolated_popular_cache(self):
+        """Pin a known popular list AND restore the module cache afterwards,
+        so these tests never leak state into other test modules."""
+        saved = dict(_popular_packages)
+        _popular_packages.clear()
         _popular_packages["pypi"] = ["requests", "flask", "django", "numpy", "pandas"]
+        yield
+        _popular_packages.clear()
+        _popular_packages.update(saved)
 
     def test_detects_typosquat(self):
         comps = (Component(name="requets", version="1.0.0", ecosystem="pypi"),)
@@ -61,6 +71,19 @@ class TestTyposquatting:
         comps = (Component(name="Requests", version="2.31.0", ecosystem="pypi"),)
         findings = detect_typosquatting(comps, max_distance=2)
         assert len(findings) == 0
+
+    def test_reports_closest_popular_package_not_first_match(self):
+        # An earlier distance-2 entry must not shadow a later distance-1 one:
+        # candidate 'flasky' vs ['flack' (d=2), 'flasks' (d=1)].
+        _popular_packages["pypi"] = ["flack", "flasks"]
+        comps = (Component(name="flasky", version="1.0.0", ecosystem="pypi"),)
+        findings = detect_typosquatting(comps, max_distance=2)
+        assert len(findings) == 1
+        # Must attribute to the *closest* name and score it CRITICAL (d=1),
+        # not HIGH for the earlier d=2 entry.
+        assert findings[0].evidence["popular_package"] == "flasks"
+        assert findings[0].evidence["distance"] == 1
+        assert findings[0].severity == Severity.CRITICAL
 
 
 class TestYoungPackage:
@@ -151,6 +174,28 @@ class TestNewMaintainer:
         # Maintainer changed but weekly downloads are below the activation floor.
         findings = detect_new_maintainer((vc,), old_e, new_e, downloads_threshold=10_000)
         assert len(findings) == 0
+
+    def test_fires_with_reduced_confidence_when_downloads_unknown(self):
+        # PyPI's JSON API has no download stats, so weekly_downloads is 0
+        # ("unknown") for the whole ecosystem. Missing data must not silence
+        # a maintainer takeover; it lowers confidence instead.
+        vc = VersionChange(
+            component_name="somepkg", ecosystem="pypi",
+            old_version="1.0.0", new_version="1.0.1",
+            old_component=Component(name="somepkg", version="1.0.0", ecosystem="pypi"),
+            new_component=Component(name="somepkg", version="1.0.1", ecosystem="pypi"),
+        )
+        old_e = {"pypi:somepkg": EnrichmentResult(
+            component_name="somepkg", ecosystem="pypi", version="1.0.0",
+            maintainers=("original-dev",), weekly_downloads=0,
+        )}
+        new_e = {"pypi:somepkg": EnrichmentResult(
+            component_name="somepkg", ecosystem="pypi", version="1.0.1",
+            maintainers=("original-dev", "attacker"), weekly_downloads=0,
+        )}
+        findings = detect_new_maintainer((vc,), old_e, new_e, downloads_threshold=10_000)
+        assert len(findings) == 1
+        assert findings[0].base_score == 0.7
 
     def test_ignores_same_maintainers(self):
         vc = VersionChange(
@@ -294,7 +339,7 @@ class TestTransitiveBurst:
         assert len(findings) == 1
         assert findings[0].evidence["transitive_count"] == 6
 
-    def test_base_score_capped_at_one(self):
+    def test_base_score_grows_with_excess(self):
         deps = {
             "pkg:pypi/mega@1.0.0": tuple(f"d{i}" for i in range(16)),
         }
@@ -304,5 +349,19 @@ class TestTransitiveBurst:
         )
         findings = detect_transitive_burst((comp,), self._make_sbom(deps), threshold=10)
         assert len(findings) == 1
-        # 16 transitives, threshold 10 -> min(1.0, 16/10) == 1.0
+        # 16 transitives, threshold 10 -> min(1.0, 16/20) == 0.8: the score
+        # must differentiate a mild burst from an extreme one.
+        assert findings[0].base_score == 0.8
+
+    def test_base_score_saturates_at_twice_threshold(self):
+        deps = {
+            "pkg:pypi/mega@1.0.0": tuple(f"d{i}" for i in range(25)),
+        }
+        comp = Component(
+            name="mega", version="1.0.0",
+            package_url="pkg:pypi/mega@1.0.0", ecosystem="pypi",
+        )
+        findings = detect_transitive_burst((comp,), self._make_sbom(deps), threshold=10)
+        assert len(findings) == 1
+        # 25 transitives, threshold 10 -> min(1.0, 25/20) == 1.0
         assert findings[0].base_score == 1.0

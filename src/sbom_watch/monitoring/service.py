@@ -21,6 +21,14 @@ class MonitoredProject:
     interval_seconds: int = 300
     internal_prefixes: tuple[str, ...] = ()
 
+    def __post_init__(self) -> None:
+        # A non-positive interval would turn the monitor loop into a hot loop
+        # hammering the filesystem and registry APIs.
+        if self.interval_seconds < 1:
+            raise ValueError(
+                f"interval_seconds must be >= 1 (got {self.interval_seconds})"
+            )
+
 
 async def check_project_once(
     project: MonitoredProject,

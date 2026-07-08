@@ -36,9 +36,13 @@ def detect_new_maintainer(
         if not added_maintainers:
             continue
 
-        # Only flag widely-used packages: maintainer rotation on low-traffic
-        # packages is routine and has a small blast radius.
-        if new_e.weekly_downloads <= downloads_threshold:
+        # Only suppress when download data is present AND shows low traffic:
+        # maintainer rotation on low-traffic packages is routine. A count of 0
+        # means "unknown" (e.g. PyPI has no download stats in its JSON API, or
+        # the npm downloads endpoint failed) — missing data must not silence a
+        # maintainer-takeover signal, so those emit with reduced confidence.
+        downloads_known = new_e.weekly_downloads > 0
+        if downloads_known and new_e.weekly_downloads <= downloads_threshold:
             continue
 
         findings.append(
@@ -47,7 +51,7 @@ def detect_new_maintainer(
                 detector_type=DetectorType.NEW_MAINTAINER,
                 component_name=vc.component_name,
                 ecosystem=vc.ecosystem,
-                base_score=1.0,
+                base_score=1.0 if downloads_known else 0.7,
                 message=(
                     f"Package '{vc.component_name}' version {vc.old_version} to {vc.new_version}: "
                     f"new maintainer(s) added: {', '.join(sorted(added_maintainers))}"

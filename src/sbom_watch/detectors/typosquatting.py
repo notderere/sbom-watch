@@ -67,28 +67,38 @@ def detect_typosquatting(
         if comp_norm in popular_norm:
             continue
 
+        # Report the *closest* popular package, not the first within range:
+        # a distance-2 name early in the list must not shadow a distance-1
+        # (CRITICAL) collision appearing later.
+        best_name = ""
+        best_dist = max_distance + 1
         for norm_name, popular_name in popular_norm.items():
             dist = levenshtein_distance(comp_norm, norm_name)
-            if 0 < dist <= max_distance:
-                severity = Severity.CRITICAL if dist == 1 else Severity.HIGH
-                findings.append(
-                    Finding(
-                        severity=severity,
-                        detector_type=DetectorType.TYPOSQUATTING,
-                        component_name=comp.name,
-                        ecosystem=comp.ecosystem,
-                        base_score=_base_score_for_distance(dist),
-                        message=(
-                            f"Package '{comp.name}' is {dist} edit(s) away "
-                            f"from popular package '{popular_name}'"
-                        ),
-                        evidence={
-                            "popular_package": popular_name,
-                            "distance": dist,
-                            "package_version": comp.version,
-                        },
-                    )
+            if 0 < dist < best_dist:
+                best_dist = dist
+                best_name = popular_name
+                if dist == 1:
+                    break  # cannot get closer (0 is excluded above)
+
+        if best_dist <= max_distance:
+            severity = Severity.CRITICAL if best_dist == 1 else Severity.HIGH
+            findings.append(
+                Finding(
+                    severity=severity,
+                    detector_type=DetectorType.TYPOSQUATTING,
+                    component_name=comp.name,
+                    ecosystem=comp.ecosystem,
+                    base_score=_base_score_for_distance(best_dist),
+                    message=(
+                        f"Package '{comp.name}' is {best_dist} edit(s) away "
+                        f"from popular package '{best_name}'"
+                    ),
+                    evidence={
+                        "popular_package": best_name,
+                        "distance": best_dist,
+                        "package_version": comp.version,
+                    },
                 )
-                break
+            )
 
     return findings

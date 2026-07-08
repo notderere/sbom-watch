@@ -9,10 +9,14 @@ from datetime import UTC, datetime
 import httpx
 from tenacity import retry, stop_after_attempt, wait_exponential
 
+from sbom_watch.enrichers.retry_policy import retry_on_transient
 from sbom_watch.models import EnrichmentResult
 
 GITHUB_API = "https://api.github.com"
-_GITHUB_URL_RE = re.compile(r"github\.com[/:](?P<owner>[^/]+)/(?P<repo>[^/.]+)")
+# The repo segment must allow dots ("socket.io"); a trailing ".git" suffix is
+# stripped separately below. Excluding "." here would truncate dotted names
+# and silently query the wrong repository.
+_GITHUB_URL_RE = re.compile(r"github\.com[/:](?P<owner>[^/\s]+)/(?P<repo>[^/\s#?]+)")
 # owner/repo come from untrusted registry JSON; only GitHub-legal characters
 # may be interpolated into the API path.
 _SAFE_SEGMENT = re.compile(r"^[A-Za-z0-9_.-]+$")
@@ -31,7 +35,7 @@ def _as_int(value: object) -> int:
     return 0
 
 
-@retry(stop=stop_after_attempt(3), wait=wait_exponential(min=1, max=10))
+@retry(retry=retry_on_transient, stop=stop_after_attempt(3), wait=wait_exponential(min=1, max=10))
 async def enrich_github(
     repo_url: str, client: httpx.AsyncClient
 ) -> dict[str, object]:
@@ -40,7 +44,7 @@ async def enrich_github(
         return {}
 
     owner = match.group("owner")
-    repo = match.group("repo")
+    repo = match.group("repo").removesuffix(".git")
     if not (_SAFE_SEGMENT.match(owner) and _SAFE_SEGMENT.match(repo)):
         return {}
 
@@ -67,6 +71,8 @@ async def enrich_github(
     if created_at:
         try:
             created_dt = datetime.fromisoformat(created_at.replace("Z", "+00:00"))
+            if created_dt.tzinfo is None:
+                created_dt = created_dt.replace(tzinfo=UTC)
             age_days = (datetime.now(UTC) - created_dt).days
         except ValueError:
             pass

@@ -23,7 +23,9 @@ DETECTOR_WEIGHTS = dict(DEFAULT_POLICY.detector_weights)
 def score_finding(finding: Finding, config: PolicyConfig = DEFAULT_POLICY) -> float:
     base = config.severity_weight(finding.severity)
     detector_weight = config.detector_weight(finding.detector_type)
-    confidence = finding.base_score if finding.base_score else 1.0
+    # Clamp to [0, 1]: a detector-assigned confidence of 0.0 must stay 0.0
+    # (a falsy check would silently promote it to full confidence).
+    confidence = min(max(finding.base_score, 0.0), 1.0)
     return round(base * detector_weight * confidence, 2)
 
 
