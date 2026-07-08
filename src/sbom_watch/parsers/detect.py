@@ -8,6 +8,7 @@ from typing import Any, cast
 
 from sbom_watch.models import SBOMDocument
 from sbom_watch.parsers.cyclonedx import parse_cyclonedx_dict
+from sbom_watch.parsers.spdx import parse_spdx_dict
 
 
 def parse_sbom(source: str | Path) -> SBOMDocument:
@@ -25,8 +26,10 @@ def parse_sbom_str(content: str) -> SBOMDocument:
         data_dict = cast("dict[str, Any]", data)
         if data_dict.get("bomFormat") == "CycloneDX":
             return parse_cyclonedx_dict(data_dict)
+        if "spdxVersion" in data_dict:
+            return parse_spdx_dict(data_dict)
 
     raise ValueError(
-        "Unrecognized SBOM format: expected a CycloneDX JSON document "
-        "(bomFormat == 'CycloneDX')"
+        "Unrecognized SBOM format: expected CycloneDX JSON "
+        "(bomFormat == 'CycloneDX') or SPDX JSON (spdxVersion)"
     )

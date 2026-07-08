@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from sbom_watch.models import DiffReport, SBOMDocument
-from sbom_watch.parsers.cyclonedx import parse_cyclonedx
+from sbom_watch.parsers.detect import parse_sbom
 from sbom_watch.pipeline import run_pipeline_from_docs
 
 logger = logging.getLogger(__name__)
@@ -40,7 +40,7 @@ async def check_project_once(
         return previous
 
     try:
-        current = parse_cyclonedx(path)
+        current = parse_sbom(path)
 
         if previous is not None:
             report = await run_pipeline_from_docs(

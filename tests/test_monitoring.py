@@ -46,7 +46,7 @@ async def test_check_project_once_compares_against_prior_snapshot(
 
 @pytest.mark.asyncio
 async def test_missing_current_snapshot_keeps_monitor_baseline(tmp_path: Path) -> None:
-    previous = service.parse_cyclonedx(FIXTURES / "sbom_v1.json")
+    previous = service.parse_sbom(FIXTURES / "sbom_v1.json")
     project = service.MonitoredProject(name="example", sbom_path=str(tmp_path / "missing.json"))
 
     current = await service.check_project_once(project, previous, skip_enrichment=True)
@@ -58,7 +58,7 @@ async def test_missing_current_snapshot_keeps_monitor_baseline(tmp_path: Path) -
 async def test_monitor_loop_carries_prior_document_forward(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    prior = service.parse_cyclonedx(FIXTURES / "sbom_v1.json")
+    prior = service.parse_sbom(FIXTURES / "sbom_v1.json")
     observed_previous: list[SBOMDocument | None] = []
     sleep_count = 0
 

@@ -12,7 +12,7 @@ feature set of other products.
 
 ## How It Works
 
-sbom-watch compares two CycloneDX JSON snapshots (versions 1.4 through 1.6), optionally enriches the diff with data from package registries (npm, PyPI, OSV, GitHub), and runs heuristic detectors to flag suspicious changes. SPDX input is planned but not implemented in this version.
+sbom-watch compares two SBOM snapshots — CycloneDX JSON (versions 1.4 through 1.6) or SPDX JSON (2.2/2.3), auto-detected per file and freely mixable — optionally enriches the diff with data from package registries (npm, PyPI, OSV, GitHub), and runs heuristic detectors to flag suspicious changes.
 
 Processing stages: parse both SBOM files, compute the diff, optionally enrich changed components, run detectors, score findings, and issue a decision.
 
