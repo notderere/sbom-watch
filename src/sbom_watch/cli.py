@@ -130,6 +130,11 @@ def serve(host: str, port: int) -> None:
 
     from sbom_watch.storage.db import init_db
 
+    if host not in ("127.0.0.1", "localhost", "::1"):
+        console.print(
+            "[yellow]Warning: binding to a non-loopback address exposes the "
+            "read-only API without authentication or rate limiting.[/yellow]"
+        )
     init_db()
     uvicorn.run("sbom_watch.api.app:app", host=host, port=port, reload=False)
 

@@ -98,6 +98,15 @@ def test_ci_environment_sarif_levels_and_decisions(
         assert exit_info.value.code == (1 if decision == Decision.BLOCK else 0)
 
 
+def test_escape_md_neutralizes_backticks_and_newlines() -> None:
+    # Backticks and newlines from attacker-influenced package names must not
+    # break out of the markdown table cell.
+    assert (
+        mr_commenter._escape_md("evil`code`\r\nnext|row")
+        == "evil\\`code\\`  next\\|row"
+    )
+
+
 @pytest.mark.asyncio
 async def test_merge_request_comment_escapes_findings_and_posts(
     monkeypatch: pytest.MonkeyPatch,

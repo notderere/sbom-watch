@@ -10,7 +10,21 @@ from sbom_watch.models import DiffReport
 
 
 def _escape_md(s: str) -> str:
-    return s.replace("|", "\\|").replace("<", "&lt;").replace(">", "&gt;")
+    """Escape untrusted text for a GitLab markdown table cell.
+
+    Package names and finding messages come from attacker-influenced SBOMs;
+    backslashes, pipes, backticks, angle brackets and newlines could all break
+    out of the table or inject markup into the MR comment.
+    """
+    return (
+        s.replace("\\", "\\\\")
+        .replace("|", "\\|")
+        .replace("`", "\\`")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+        .replace("\r", " ")
+        .replace("\n", " ")
+    )
 
 
 def _validate_gitlab_url(url: str) -> str:
