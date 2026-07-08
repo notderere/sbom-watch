@@ -151,7 +151,7 @@ def build_sarif(findings: list[dict[str, str]]) -> dict[str, Any]:
                     "driver": {
                         "name": "sbom-watch",
                         "version": __version__,
-                        "informationUri": "https://github.com/vladyslavdzysiuk/sbom-watch",
+                        "informationUri": "https://github.com/notderere/sbom-watch",
                         "rules": rules,
                     }
                 },

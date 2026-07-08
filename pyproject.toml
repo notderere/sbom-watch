@@ -51,8 +51,8 @@ dev = [
 sbom-watch = "sbom_watch.cli:cli"
 
 [project.urls]
-Homepage = "https://github.com/vladyslavdzysiuk/sbom-watch"
-Repository = "https://github.com/vladyslavdzysiuk/sbom-watch"
+Homepage = "https://github.com/notderere/sbom-watch"
+Repository = "https://github.com/notderere/sbom-watch"
 
 [tool.ruff]
 target-version = "py312"
