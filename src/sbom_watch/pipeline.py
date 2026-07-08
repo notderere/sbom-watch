@@ -32,6 +32,7 @@ from sbom_watch.models import (
 )
 from sbom_watch.parsers.cyclonedx import parse_cyclonedx
 from sbom_watch.scoring.risk import build_report
+from sbom_watch.storage.enrichment_cache import EnrichmentCache
 
 logger = logging.getLogger(__name__)
 
@@ -74,6 +75,8 @@ async def run_pipeline(
     warn_threshold: float | None = None,
     enrichments: dict[str, EnrichmentResult] | None = None,
     old_enrichments: dict[str, EnrichmentResult] | None = None,
+    cache: EnrichmentCache | None = None,
+    offline: bool = False,
 ) -> DiffReport:
     old_sbom = parse_cyclonedx(old_path)
     new_sbom = parse_cyclonedx(new_path)
@@ -88,6 +91,8 @@ async def run_pipeline(
         warn_threshold=warn_threshold,
         enrichments=enrichments,
         old_enrichments=old_enrichments,
+        cache=cache,
+        offline=offline,
     )
 
 
@@ -103,6 +108,8 @@ async def run_pipeline_from_docs(
     warn_threshold: float | None = None,
     enrichments: dict[str, EnrichmentResult] | None = None,
     old_enrichments: dict[str, EnrichmentResult] | None = None,
+    cache: EnrichmentCache | None = None,
+    offline: bool = False,
 ) -> DiffReport:
     policy = _resolve_config(
         config, internal_prefixes, transitive_threshold,
@@ -117,14 +124,19 @@ async def run_pipeline_from_docs(
 
     # Recorded enrichments (e.g. reproducible experiments) bypass the network.
     if not skip_enrichment and enrichments is None:
-        async with httpx.AsyncClient(timeout=10.0) as client:
-            new_components = diff.added + tuple(
-                vc.new_component for vc in diff.version_changes
-            )
-            new_enrichments = await _enrich_components(new_components, client)
-            prev_enrichments = await _enrich_components(
-                tuple(vc.old_component for vc in diff.version_changes), client
-            )
+        new_components = diff.added + tuple(
+            vc.new_component for vc in diff.version_changes
+        )
+        old_components = tuple(vc.old_component for vc in diff.version_changes)
+        if offline:
+            # Cache-only enrichment: no network access at all.
+            offline_cache = cache or EnrichmentCache()
+            new_enrichments = _enrich_from_cache(new_components, offline_cache)
+            prev_enrichments = _enrich_from_cache(old_components, offline_cache)
+        else:
+            async with httpx.AsyncClient(timeout=10.0) as client:
+                new_enrichments = await _enrich_components(new_components, client, cache)
+                prev_enrichments = await _enrich_components(old_components, client, cache)
 
     all_findings: list[Finding] = []
 
@@ -182,15 +194,30 @@ ENRICHER_MAP = {
 }
 
 
+def _enrich_from_cache(
+    components: tuple[Component, ...],
+    cache: EnrichmentCache,
+) -> dict[str, EnrichmentResult]:
+    results: dict[str, EnrichmentResult] = {}
+    for comp in components:
+        if comp.ecosystem not in ENRICHER_MAP:
+            continue
+        cached = cache.get(comp.ecosystem, comp.name, comp.version)
+        if cached is not None:
+            results[comp.key] = cached
+    return results
+
+
 async def _enrich_components(
     components: tuple[Component, ...],
     client: httpx.AsyncClient,
+    cache: EnrichmentCache | None = None,
 ) -> dict[str, EnrichmentResult]:
     semaphore = asyncio.Semaphore(_MAX_CONCURRENCY)
 
     async def _bounded(comp: Component) -> tuple[str, EnrichmentResult] | None:
         async with semaphore:
-            return await _enrich_one(comp, client)
+            return await _enrich_one(comp, client, cache)
 
     gathered = await asyncio.gather(*[_bounded(c) for c in components])
     results: dict[str, EnrichmentResult] = {}
@@ -204,10 +231,16 @@ async def _enrich_components(
 async def _enrich_one(
     comp: Component,
     client: httpx.AsyncClient,
+    cache: EnrichmentCache | None = None,
 ) -> tuple[str, EnrichmentResult] | None:
     enricher = ENRICHER_MAP.get(comp.ecosystem)
     if enricher is None:
         return None
+
+    if cache is not None:
+        cached = cache.get(comp.ecosystem, comp.name, comp.version)
+        if cached is not None:
+            return comp.key, cached
 
     try:
         result = await enricher(comp.name, comp.version, client)
@@ -232,6 +265,10 @@ async def _enrich_one(
             last_commit_date=result.last_commit_date,
             advisories=advisories,
         )
+        if cache is not None:
+            # Only successful enrichments are cached; failures must stay
+            # retryable on the next run.
+            cache.put(result)
         return comp.key, result
     except (
         httpx.HTTPError,

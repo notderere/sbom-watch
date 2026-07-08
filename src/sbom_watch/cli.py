@@ -29,6 +29,18 @@ _fail_on_option = click.option(
     show_default=True,
     help="Exit non-zero when the decision reaches this level",
 )
+_cache_option = click.option(
+    "--cache", "use_cache", is_flag=True,
+    help="Cache registry enrichment in the local database (read + write)",
+)
+_cache_ttl_option = click.option(
+    "--cache-ttl-days", default=7.0, show_default=True, type=click.FloatRange(min_open=True),
+    help="Max age of cached enrichment entries",
+)
+_offline_option = click.option(
+    "--offline", is_flag=True,
+    help="Enrich from the local cache only, without any network access",
+)
 
 
 @click.group()
@@ -91,6 +103,17 @@ def _exit_for_decision(decision: Decision, fail_on: str) -> None:
         sys.exit(1)
 
 
+def _make_cache(use_cache: bool, offline: bool, ttl_days: float):
+    """Build the enrichment cache when --cache or --offline asks for one."""
+    if not (use_cache or offline):
+        return None
+    from sbom_watch.storage.db import init_db
+    from sbom_watch.storage.enrichment_cache import EnrichmentCache
+
+    init_db()
+    return EnrichmentCache(ttl_days=ttl_days)
+
+
 @cli.command()
 @click.argument("path", type=click.Path(exists=True))
 def ingest(path: str) -> None:
@@ -127,10 +150,14 @@ def ingest(path: str) -> None:
 @click.option("--store", is_flag=True, help="Store the report for API and dashboard retrieval")
 @_policy_option
 @_fail_on_option
+@_cache_option
+@_cache_ttl_option
+@_offline_option
 def diff(
     old: str, new: str, skip_enrichment: bool,
     internal_prefix: tuple[str, ...], output_format: str, store: bool,
     policy_path: str | None, fail_on: str,
+    use_cache: bool, cache_ttl_days: float, offline: bool,
 ) -> None:
     """Compare two SBOMs and report findings."""
     from sbom_watch.pipeline import run_pipeline_from_docs
@@ -144,6 +171,8 @@ def diff(
         internal_prefixes=list(internal_prefix) if internal_prefix else None,
         skip_enrichment=skip_enrichment,
         config=policy,
+        cache=_make_cache(use_cache, offline, cache_ttl_days),
+        offline=offline,
     ))
 
     stored_diff_id: int | None = None
@@ -219,10 +248,14 @@ def ci() -> None:
 )
 @_policy_option
 @_fail_on_option
+@_cache_option
+@_cache_ttl_option
+@_offline_option
 def ci_diff(
     old: str, new: str, skip_enrichment: bool,
     output_format: str, output_path: str | None,
     policy_path: str | None, fail_on: str,
+    use_cache: bool, cache_ttl_days: float, offline: bool,
 ) -> None:
     """Run SBOM diff in CI pipeline context."""
     from sbom_watch.gitlab_integration.ci_stage import (
@@ -245,6 +278,7 @@ def ci_diff(
 
     report = asyncio.run(run_pipeline_from_docs(
         old_doc, new_doc, skip_enrichment=skip_enrichment, config=policy,
+        cache=_make_cache(use_cache, offline, cache_ttl_days), offline=offline,
     ))
 
     if output_format == "text":

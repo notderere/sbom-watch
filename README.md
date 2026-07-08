@@ -30,6 +30,12 @@ sbom-watch diff old-sbom.json new-sbom.json --skip-enrichment --store
 # Use a policy file and fail the command on REVIEW as well as BLOCK
 sbom-watch diff old-sbom.json new-sbom.json --policy policy.yaml --fail-on review
 
+# Cache registry lookups locally (7-day TTL) so repeated runs skip the network
+sbom-watch diff old-sbom.json new-sbom.json --cache
+
+# Enrich from the local cache only - no network at all
+sbom-watch diff old-sbom.json new-sbom.json --offline
+
 # Ingest and store a SBOM
 sbom-watch ingest sbom.json
 

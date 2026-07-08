@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import JSON, DateTime, Float, ForeignKey, Integer, String, Text
+from sqlalchemy import JSON, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.engine import Dialect
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 from sqlalchemy.types import TypeDecorator
@@ -90,6 +90,11 @@ class StoredFinding(Base):
 
 class StoredEnrichment(Base):
     __tablename__ = "enrichments"
+    __table_args__ = (
+        UniqueConstraint(
+            "ecosystem", "component_name", "version", name="uq_enrichment_key"
+        ),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     component_name: Mapped[str] = mapped_column(String(255), index=True)
