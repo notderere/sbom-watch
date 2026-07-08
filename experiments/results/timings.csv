@@ -1,4 +1,4 @@
 Stage,Milliseconds (mean of 20 runs)
-parse_two_sboms_ms,0.176
-diff_ms,0.008
-full_offline_analysis_ms,1.26
+parse_two_sboms_ms,0.141
+diff_ms,0.007
+full_offline_analysis_ms,1.019

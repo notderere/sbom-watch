@@ -13,7 +13,7 @@ Everything here is reproducible and offline:
   express (clean update) SBOM pairs with recorded advisories.
 * Timings are measured with time.perf_counter on the offline pipeline.
 
-Produces: detection_results (detection), false_positive_rate (false positives), real_projects
+Produces: table_4_1 (detection), table_4_2 (false positives), table_4_4
 (real-project), and timings.csv.
 """
 
@@ -228,7 +228,7 @@ def fpr_corpus() -> list[FprResult]:
 
 
 # --------------------------------------------------------------------------- #
-# Real-project validation
+# Real-project апробація
 # --------------------------------------------------------------------------- #
 @dataclass
 class ApprobationResult:
@@ -341,7 +341,7 @@ def _bench(fn: Callable[[], object], runs: int) -> float:
 # Writers
 # --------------------------------------------------------------------------- #
 def write_detection_csv(results: list[ScenarioResult]) -> None:
-    path = RESULTS_DIR / "detection_results.csv"
+    path = RESULTS_DIR / "table_4_1_detection_results.csv"
     with open(path, "w", newline="") as f:
         writer = csv.writer(f, lineterminator="\n")
         writer.writerow([
@@ -359,7 +359,7 @@ def write_detection_csv(results: list[ScenarioResult]) -> None:
 
 
 def write_fpr_csv(results: list[FprResult]) -> None:
-    path = RESULTS_DIR / "false_positive_rate.csv"
+    path = RESULTS_DIR / "table_4_2_false_positive_rate.csv"
     total_cases = sum(r.cases for r in results)
     total_fp = sum(r.false_positives for r in results)
     with open(path, "w", newline="") as f:
@@ -373,7 +373,7 @@ def write_fpr_csv(results: list[FprResult]) -> None:
 
 
 def write_approbation_csv(results: list[ApprobationResult]) -> None:
-    path = RESULTS_DIR / "real_projects.csv"
+    path = RESULTS_DIR / "table_4_4_real_projects.csv"
     with open(path, "w", newline="") as f:
         writer = csv.writer(f, lineterminator="\n")
         writer.writerow(["Case", "Score", "Decision", "Detectors"])
@@ -416,7 +416,7 @@ async def main() -> None:
     for r in fpr:
         print(f"  {r.detector}: {r.false_positives}/{r.cases} false positives ({r.rate:.2%})")
 
-    print("\nReal-project validation:")
+    print("\nReal-project апробація:")
     approbation = await run_approbation()
     for r in approbation:
         print(f"  {r.name}: score={r.score}/{r.decision} [{', '.join(r.detectors) or 'none'}]")

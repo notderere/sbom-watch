@@ -90,7 +90,7 @@ def write_sarif(findings: list[dict[str, str]], output_path: str | Path) -> None
                     "driver": {
                         "name": "sbom-watch",
                         "version": "0.1.0",
-                        "informationUri": "https://github.com/notderere/sbom-watch",
+                        "informationUri": "https://github.com/vladyslavdzysiuk/sbom-watch",
                     }
                 },
                 "results": [

@@ -24,9 +24,9 @@ cd sbom-watch
 PYTHONPATH=src:experiments python experiments/run_experiments.py
 ```
 
-This produces `results/detection_results.csv`,
-`results/false_positive_rate.csv`,
-`results/real_projects.csv` and `results/timings.csv`.
+This produces `results/table_4_1_detection_results.csv`,
+`results/table_4_2_false_positive_rate.csv`,
+`results/table_4_4_real_projects.csv` and `results/timings.csv`.
 
 ## Results
 
@@ -63,7 +63,7 @@ Each detector is run against legitimate inputs that must not produce findings:
 In addition, running each scenario's baseline SBOM against itself (the
 unchanged-input control) produces no findings.
 
-### Real-project validation
+### Real-project апробація
 
 Reproducible SBOM pairs in `real_projects/` with recorded OSV advisories:
 

@@ -10,7 +10,7 @@ readme = "README.md"
 license = "MIT"
 requires-python = ">=3.12"
 authors = [
-    { name = "Vladyslav Dzysiuk" },
+    { name = "Vladyslav Dzysiuk", email = "yagandone24@gmail.com" },
 ]
 keywords = ["sbom", "supply-chain", "security", "cyclonedx", "devsecops"]
 classifiers = [
@@ -53,8 +53,8 @@ dev = [
 sbom-watch = "sbom_watch.cli:cli"
 
 [project.urls]
-Homepage = "https://github.com/notderere/sbom-watch"
-Repository = "https://github.com/notderere/sbom-watch"
+Homepage = "https://github.com/vladyslavdzysiuk/sbom-watch"
+Repository = "https://github.com/vladyslavdzysiuk/sbom-watch"
 
 [tool.ruff]
 target-version = "py312"
@@ -64,6 +64,8 @@ line-length = 100
 select = ["E", "F", "W", "I", "N", "UP", "B", "A", "SIM", "RUF"]
 
 [tool.ruff.lint.per-file-ignores]
+"thesis/**" = ["RUF001", "RUF002", "RUF003", "E501", "N806"]
+"presentation/**" = ["RUF001", "RUF002", "RUF003", "E501", "B008", "N806", "SIM108"]
 # explain_decision() intentionally renders Ukrainian-language rationale.
 "src/sbom_watch/scoring/risk.py" = ["RUF001", "RUF002", "RUF003"]
 
@@ -78,6 +80,13 @@ reportMissingTypeStubs = false
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"
+# The default run is the sbom_watch system suite (13 modules, 105 tests).
+# Build-QA checks on the generated thesis/presentation artifacts are marked
+# "artifacts" and excluded by default; run them with `pytest -m artifacts`.
+addopts = "-m 'not artifacts'"
+markers = [
+    "artifacts: build-QA checks on generated thesis/presentation documents",
+]
 
 [tool.coverage.run]
 source = ["sbom_watch"]
