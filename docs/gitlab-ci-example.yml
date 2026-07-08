@@ -27,8 +27,11 @@ sbom-watch-diff:
   script:
     # Supply sbom-baseline.json from the target branch as a downloaded artifact.
     # --fail-on review makes the job fail on REVIEW as well as BLOCK decisions;
-    # --policy picks up decision thresholds/weights from a committed policy.yaml.
-    - sbom-watch ci diff sbom-baseline.json sbom.json --skip-enrichment --format sarif --output sbom-watch.sarif --fail-on block
+    # --policy picks up decision thresholds/weights from a committed policy.yaml;
+    # --comment posts the findings table to the merge request (uses
+    # CI_MERGE_REQUEST_IID + GITLAB_TOKEN, skipped gracefully outside MRs);
+    # --cache reuses registry enrichment across runs (7-day TTL).
+    - sbom-watch ci diff sbom-baseline.json sbom.json --format sarif --output sbom-watch.sarif --fail-on block --comment --cache
   artifacts:
     # NOTE: GitLab's `reports: sast:` expects the gl-sast-report JSON schema,
     # not SARIF — routing SARIF there is silently ignored. Publish the SARIF

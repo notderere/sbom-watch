@@ -251,11 +251,16 @@ def ci() -> None:
 @_cache_option
 @_cache_ttl_option
 @_offline_option
+@click.option(
+    "--comment", "post_comment", is_flag=True,
+    help="Post the report as a merge-request comment (needs MR context and GITLAB_TOKEN)",
+)
 def ci_diff(
     old: str, new: str, skip_enrichment: bool,
     output_format: str, output_path: str | None,
     policy_path: str | None, fail_on: str,
     use_cache: bool, cache_ttl_days: float, offline: bool,
+    post_comment: bool,
 ) -> None:
     """Run SBOM diff in CI pipeline context."""
     from sbom_watch.gitlab_integration.ci_stage import (
@@ -294,8 +299,40 @@ def ci_diff(
         else:
             click.echo(rendered)
 
+    if post_comment:
+        _post_mr_comment_safely(report, env)
+
     click.echo(decision_message(report.decision))
     _exit_for_decision(report.decision, fail_on)
+
+
+def _post_mr_comment_safely(report: DiffReport, env: dict[str, str]) -> None:
+    """Post the report to the merge request; a comment failure must never
+    fail the CI job on its own."""
+    import httpx
+
+    from sbom_watch.gitlab_integration import mr_commenter
+
+    if not env["merge_request_iid"] or not env["token"]:
+        console.print(
+            "[yellow]--comment: no merge-request context or token; skipping[/yellow]"
+        )
+        return
+    try:
+        posted = asyncio.run(mr_commenter.post_mr_comment(
+            report,
+            env["project_id"],
+            env["merge_request_iid"],
+            env["gitlab_url"],
+            env["token"],
+        ))
+    except (httpx.HTTPError, ValueError) as exc:
+        console.print(f"[yellow]--comment: failed to post MR comment: {exc}[/yellow]")
+        return
+    if posted:
+        console.print("[green]Posted MR comment[/green]")
+    else:
+        console.print("[yellow]--comment: GitLab rejected the MR comment[/yellow]")
 
 
 def _print_report(report: DiffReport) -> None:

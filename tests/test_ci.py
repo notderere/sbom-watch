@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 
+import pytest
 from click.testing import CliRunner
 
 from sbom_watch.cli import cli
@@ -90,6 +91,66 @@ def test_ci_diff_sarif_without_output_goes_to_stdout() -> None:
     json_end = result.output.rindex("}") + 1
     sarif = json.loads(result.output[json_start:json_end])
     assert sarif["runs"][0]["results"][0]["ruleId"] == "typosquatting"
+
+
+def test_ci_diff_comment_posts_to_merge_request(
+    monkeypatch: "pytest.MonkeyPatch",
+) -> None:
+    scenario = SCENARIOS / "scenario_01_typosquatting"
+    monkeypatch.setenv("CI_PROJECT_ID", "17")
+    monkeypatch.setenv("CI_MERGE_REQUEST_IID", "4")
+    monkeypatch.setenv("GITLAB_TOKEN", "secret")
+
+    calls: dict[str, object] = {}
+
+    async def _fake_post(report, project_id, mr_iid, gitlab_url, token):
+        calls["project_id"] = project_id
+        calls["mr_iid"] = mr_iid
+        calls["decision"] = report.decision.value
+        return True
+
+    from sbom_watch.gitlab_integration import mr_commenter
+
+    monkeypatch.setattr(mr_commenter, "post_mr_comment", _fake_post)
+
+    result = CliRunner().invoke(
+        cli,
+        [
+            "ci",
+            "diff",
+            str(scenario / "before.json"),
+            str(scenario / "after.json"),
+            "--skip-enrichment",
+            "--comment",
+        ],
+    )
+
+    assert result.exit_code == 1
+    assert "Posted MR comment" in result.output
+    assert calls == {"project_id": "17", "mr_iid": "4", "decision": "block"}
+
+
+def test_ci_diff_comment_skips_outside_merge_request(
+    monkeypatch: "pytest.MonkeyPatch",
+) -> None:
+    scenario = SCENARIOS / "scenario_01_typosquatting"
+    monkeypatch.delenv("CI_MERGE_REQUEST_IID", raising=False)
+
+    result = CliRunner().invoke(
+        cli,
+        [
+            "ci",
+            "diff",
+            str(scenario / "before.json"),
+            str(scenario / "after.json"),
+            "--skip-enrichment",
+            "--comment",
+        ],
+    )
+
+    # Missing MR context must not crash or change the exit semantics.
+    assert result.exit_code == 1
+    assert "skipping" in result.output
 
 
 def test_ci_diff_fail_on_review_blocks_review_decisions(tmp_path: Path) -> None:
