@@ -78,7 +78,7 @@ reportMissingTypeStubs = false
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"
-# The default run is the sbom_watch system suite (13 modules, 105 tests).
+# The default run is the sbom_watch system suite.
 # Build-QA checks on the generated thesis/presentation artifacts are marked
 # "artifacts" and excluded by default; run them with `pytest -m artifacts`.
 addopts = "-m 'not artifacts'"

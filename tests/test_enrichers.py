@@ -9,7 +9,40 @@ from sbom_watch.enrichers.github import apply_github_data, enrich_github
 from sbom_watch.enrichers.npm import enrich_npm
 from sbom_watch.enrichers.osv import _extract_severity, query_osv
 from sbom_watch.enrichers.pypi import enrich_pypi
+from sbom_watch.enrichers.retry_policy import _is_transient
 from sbom_watch.models import EnrichmentResult, Severity
+
+
+def _status_error(code: int) -> httpx.HTTPStatusError:
+    request = httpx.Request("GET", "https://example.com")
+    return httpx.HTTPStatusError(
+        "boom", request=request, response=httpx.Response(code, request=request)
+    )
+
+
+def test_retry_policy_retries_only_transient_failures() -> None:
+    assert _is_transient(_status_error(500)) is True
+    assert _is_transient(_status_error(429)) is True
+    # A 404 is a definitive answer; retrying it three times with backoff
+    # just slows the pipeline down for every missing package.
+    assert _is_transient(_status_error(404)) is False
+    assert _is_transient(httpx.ConnectError("net down")) is True
+    assert _is_transient(ValueError("not http at all")) is False
+
+
+@pytest.mark.asyncio
+async def test_enricher_does_not_retry_404() -> None:
+    attempts = {"count": 0}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        attempts["count"] += 1
+        return httpx.Response(404)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        with pytest.raises(httpx.HTTPStatusError):
+            await enrich_pypi("does-not-exist", "1.0", client)
+
+    assert attempts["count"] == 1
 
 
 @pytest.mark.asyncio
@@ -147,6 +180,41 @@ async def test_osv_query_maps_severity_aliases_and_fixed_version() -> None:
     assert advisories[1].severity == Severity.MEDIUM
     invalid_score = {"severity": [{"score": "bad"}], "database_specific": {}}
     assert _extract_severity(invalid_score) == Severity.MEDIUM
+
+
+@pytest.mark.asyncio
+async def test_osv_numeric_severity_and_unicode_name() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        payload = request.read().decode("utf-8")
+        # Unicode package names must survive the query payload intact.
+        assert "пакунок-囲碁" in payload
+        return httpx.Response(200, json={
+            "vulns": [
+                {"id": "OSV-1", "summary": "s",
+                 "severity": [{"type": "CVSS_V3", "score": "9.8"}]},
+                {"id": "OSV-2", "summary": "s",
+                 "severity": [{"type": "CVSS_V3", "score": "5.0"}]},
+                {"id": "OSV-3", "summary": "s",
+                 "severity": [{"type": "CVSS_V3", "score": "0.5"}]},
+            ],
+        })
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        advisories = await query_osv("пакунок-囲碁", "1.0", "pypi", client)
+
+    assert [a.severity for a in advisories] == [
+        Severity.CRITICAL, Severity.MEDIUM, Severity.LOW,
+    ]
+
+
+@pytest.mark.asyncio
+async def test_osv_http_error_propagates_for_pipeline_isolation() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(400)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        with pytest.raises(httpx.HTTPStatusError):
+            await query_osv("x", "1.0", "npm", client)
 
 
 def test_extract_severity_parses_cvss_vector_string() -> None:

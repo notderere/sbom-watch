@@ -33,6 +33,35 @@ def test_full_pipeline_offline():
     assert len(report.diff.version_changes) == 1
 
 
+def test_enrichment_failure_degrades_gracefully(monkeypatch):
+    """A registry that 404s every request must not crash the pipeline; the
+    affected component is simply analyzed without enrichment data."""
+    real_client = httpx.AsyncClient
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(404)
+
+    def _mock_client(*args, **kwargs):
+        return real_client(transport=httpx.MockTransport(handler))
+
+    monkeypatch.setattr(pipeline.httpx, "AsyncClient", _mock_client)
+
+    report = asyncio.run(
+        run_pipeline(
+            FIXTURES / "sbom_v1.json",
+            FIXTURES / "sbom_v2.json",
+        )
+    )
+    # Network-dependent detectors stay silent, offline detectors still fire.
+    assert report.diff.total_changes > 0
+    assert all(
+        f.detector_type != DetectorType.YOUNG_PACKAGE for f in report.findings
+    )
+    assert any(
+        f.detector_type == DetectorType.TYPOSQUATTING for f in report.findings
+    )
+
+
 def test_crashing_detector_does_not_abort_pipeline(monkeypatch):
     """One raising detector must not discard every other detector's findings."""
     def _boom(*args, **kwargs):

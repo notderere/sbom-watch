@@ -42,6 +42,20 @@ def test_dashboard_loads_script_allowed_by_csp() -> None:
     assert "String(d.project_name)" in script_response.text
 
 
+def test_api_rejects_out_of_range_limits() -> None:
+    client = TestClient(app)
+    assert client.get("/api/diffs", params={"limit": 0}).status_code == 422
+    assert client.get("/api/sboms", params={"limit": 501}).status_code == 422
+    assert client.get("/api/findings", params={"limit": -5}).status_code == 422
+
+
+def test_api_findings_unknown_diff_id_returns_empty_list() -> None:
+    client = TestClient(app)
+    response = client.get("/api/findings", params={"diff_id": 99_999_999})
+    assert response.status_code == 200
+    assert response.json() == []
+
+
 def test_cli_stored_diff_is_available_through_dashboard_api() -> None:
     scenario = SCENARIOS / "scenario_01_typosquatting"
 
