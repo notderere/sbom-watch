@@ -26,12 +26,18 @@ sbom-watch-diff:
     - pip install sbom-watch
   script:
     # Supply sbom-baseline.json from the target branch as a downloaded artifact.
-    - sbom-watch ci diff sbom-baseline.json sbom.json --skip-enrichment --format sarif --output sbom-watch.sarif
+    # --fail-on review makes the job fail on REVIEW as well as BLOCK decisions;
+    # --policy picks up decision thresholds/weights from a committed policy.yaml.
+    - sbom-watch ci diff sbom-baseline.json sbom.json --skip-enrichment --format sarif --output sbom-watch.sarif --fail-on block
   artifacts:
-    reports:
-      sast: sbom-watch.sarif
+    # NOTE: GitLab's `reports: sast:` expects the gl-sast-report JSON schema,
+    # not SARIF — routing SARIF there is silently ignored. Publish the SARIF
+    # as a plain artifact (consumable by SARIF viewers / GitHub code scanning
+    # mirrors); use the human-readable job log or the MR comment integration
+    # for in-GitLab visibility.
     paths:
       - sbom-watch.sarif
+    expire_in: 30 days
   allow_failure: false
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'

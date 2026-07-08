@@ -22,6 +22,12 @@ def parse_cyclonedx_str(content: str) -> SBOMDocument:
     return _parse_dict(data)
 
 
+def parse_cyclonedx_dict(data: dict[str, Any]) -> SBOMDocument:
+    """Parse an already-decoded CycloneDX JSON object (used by the format
+    auto-detection dispatcher to avoid decoding the document twice)."""
+    return _parse_dict(data)
+
+
 _SUPPORTED_VERSIONS = ("1.4", "1.5", "1.6")
 
 

@@ -12,11 +12,23 @@ from rich.console import Console
 from rich.table import Table
 
 from sbom_watch import __version__
-from sbom_watch.models import Decision, DiffReport
+from sbom_watch.models import Decision, DiffReport, SBOMDocument
 
 console = Console()
 
 MAX_SBOM_BYTES = 50 * 1024 * 1024
+
+DEFAULT_POLICY_FILE = "policy.yaml"
+
+_policy_option = click.option(
+    "--policy", "policy_path", default=None, type=click.Path(exists=True, dir_okay=False),
+    help=f"Policy YAML with weights/thresholds (default: ./{DEFAULT_POLICY_FILE} if present)",
+)
+_fail_on_option = click.option(
+    "--fail-on", default="block", type=click.Choice(["warn", "review", "block"]),
+    show_default=True,
+    help="Exit non-zero when the decision reaches this level",
+)
 
 
 @click.group()
@@ -25,20 +37,70 @@ def cli() -> None:
     """sbom-watch: Analyze SBOM changes for supply-chain risk signals."""
 
 
+def _load_sbom(path: str) -> SBOMDocument:
+    """Parse an SBOM for CLI use: size-capped, with parse errors surfaced as
+    clean CLI errors instead of tracebacks."""
+    from sbom_watch.parsers.detect import parse_sbom
+
+    sbom_path = Path(path)
+    if sbom_path.stat().st_size > MAX_SBOM_BYTES:
+        raise click.ClickException(f"SBOM file exceeds 50 MB limit: {path}")
+    try:
+        return parse_sbom(sbom_path)
+    except (ValueError, OSError) as exc:
+        raise click.ClickException(f"Cannot parse SBOM {path}: {exc}") from exc
+
+
+def _resolve_policy(policy_path: str | None):
+    """Load the policy file (explicit flag, or ./policy.yaml when present)."""
+    from sbom_watch.config import load_policy
+
+    if policy_path is None:
+        default = Path(DEFAULT_POLICY_FILE)
+        if not default.exists():
+            return None
+        policy_path = str(default)
+    try:
+        return load_policy(policy_path)
+    except (ValueError, OSError) as exc:
+        raise click.ClickException(f"Invalid policy file {policy_path}: {exc}") from exc
+
+
+def _report_to_json(report: DiffReport) -> dict[str, object]:
+    return {
+        "decision": report.decision.value,
+        "aggregate_score": report.aggregate_score,
+        "added": len(report.diff.added),
+        "removed": len(report.diff.removed),
+        "version_changes": len(report.diff.version_changes),
+        "findings": [
+            {
+                "severity": f.severity.value,
+                "detector": f.detector_type.value,
+                "component": f.component_name,
+                "score": f.score,
+                "message": f.message,
+            }
+            for f in report.findings
+        ],
+    }
+
+
+def _exit_for_decision(decision: Decision, fail_on: str) -> None:
+    if decision.rank >= Decision(fail_on).rank:
+        sys.exit(1)
+
+
 @cli.command()
 @click.argument("path", type=click.Path(exists=True))
 def ingest(path: str) -> None:
     """Ingest and store a SBOM file."""
-    from sbom_watch.parsers.cyclonedx import parse_cyclonedx
     from sbom_watch.storage.db import get_session, init_db
     from sbom_watch.storage.models import StoredSBOM
 
     sbom_path = Path(path)
-    if sbom_path.stat().st_size > MAX_SBOM_BYTES:
-        raise click.ClickException("SBOM file exceeds 50 MB limit")
-
+    doc = _load_sbom(path)
     init_db()
-    doc = parse_cyclonedx(path)
     with get_session() as session:
         stored = StoredSBOM(
             project_name=doc.metadata.component_name or "unknown",
@@ -63,26 +125,31 @@ def ingest(path: str) -> None:
 )
 @click.option("--format", "output_format", default="text", type=click.Choice(["text", "json"]))
 @click.option("--store", is_flag=True, help="Store the report for API and dashboard retrieval")
+@_policy_option
+@_fail_on_option
 def diff(
     old: str, new: str, skip_enrichment: bool,
     internal_prefix: tuple[str, ...], output_format: str, store: bool,
+    policy_path: str | None, fail_on: str,
 ) -> None:
     """Compare two SBOMs and report findings."""
-    from sbom_watch.pipeline import run_pipeline
+    from sbom_watch.pipeline import run_pipeline_from_docs
 
-    report = asyncio.run(run_pipeline(
-        old, new,
+    old_doc = _load_sbom(old)
+    new_doc = _load_sbom(new)
+    policy = _resolve_policy(policy_path)
+
+    report = asyncio.run(run_pipeline_from_docs(
+        old_doc, new_doc,
         internal_prefixes=list(internal_prefix) if internal_prefix else None,
         skip_enrichment=skip_enrichment,
+        config=policy,
     ))
 
     stored_diff_id: int | None = None
     if store:
-        from sbom_watch.parsers.cyclonedx import parse_cyclonedx
         from sbom_watch.storage.db import init_db, store_diff_report
 
-        old_doc = parse_cyclonedx(old)
-        new_doc = parse_cyclonedx(new)
         init_db()
         stored_diff_id = store_diff_report(
             report,
@@ -92,23 +159,7 @@ def diff(
         )
 
     if output_format == "json":
-        result = {
-            "decision": report.decision.value,
-            "aggregate_score": report.aggregate_score,
-            "added": len(report.diff.added),
-            "removed": len(report.diff.removed),
-            "version_changes": len(report.diff.version_changes),
-            "findings": [
-                {
-                    "severity": f.severity.value,
-                    "detector": f.detector_type.value,
-                    "component": f.component_name,
-                    "score": f.score,
-                    "message": f.message,
-                }
-                for f in report.findings
-            ],
-        }
+        result = _report_to_json(report)
         if stored_diff_id is not None:
             result["stored_diff_id"] = stored_diff_id
         click.echo(json.dumps(result, indent=2))
@@ -117,8 +168,7 @@ def diff(
         if stored_diff_id is not None:
             console.print(f"[green]Stored diff report: {stored_diff_id}[/green]")
 
-    if report.decision == Decision.BLOCK:
-        sys.exit(1)
+    _exit_for_decision(report.decision, fail_on)
 
 
 @cli.command()
@@ -163,14 +213,25 @@ def ci() -> None:
     "--format", "output_format", default="text",
     type=click.Choice(["text", "json", "sarif"]),
 )
-@click.option("--output", "output_path", default=None, type=click.Path())
+@click.option(
+    "--output", "output_path", default=None, type=click.Path(dir_okay=False),
+    help="Write json/sarif output to this file instead of stdout",
+)
+@_policy_option
+@_fail_on_option
 def ci_diff(
     old: str, new: str, skip_enrichment: bool,
     output_format: str, output_path: str | None,
+    policy_path: str | None, fail_on: str,
 ) -> None:
     """Run SBOM diff in CI pipeline context."""
-    from sbom_watch.gitlab_integration.ci_stage import exit_with_decision, gitlab_env, write_sarif
-    from sbom_watch.pipeline import run_pipeline
+    from sbom_watch.gitlab_integration.ci_stage import (
+        build_sarif,
+        decision_message,
+        gitlab_env,
+        sarif_findings,
+    )
+    from sbom_watch.pipeline import run_pipeline_from_docs
 
     env = gitlab_env()
     console.print(
@@ -178,23 +239,29 @@ def ci_diff(
         f"branch={env['default_branch']}[/blue]"
     )
 
-    report = asyncio.run(run_pipeline(
-        old, new, skip_enrichment=skip_enrichment,
+    old_doc = _load_sbom(old)
+    new_doc = _load_sbom(new)
+    policy = _resolve_policy(policy_path)
+
+    report = asyncio.run(run_pipeline_from_docs(
+        old_doc, new_doc, skip_enrichment=skip_enrichment, config=policy,
     ))
 
-    if output_format == "sarif" and output_path:
-        findings = [
-            {
-                "detector_type": f.detector_type.value,
-                "severity": f.severity.value,
-                "message": f.message,
-            }
-            for f in report.findings
-        ]
-        write_sarif(findings, output_path)
-        console.print(f"[green]SARIF written to {output_path}[/green]")
+    if output_format == "text":
+        _print_report(report)
+    else:
+        if output_format == "json":
+            rendered = json.dumps(_report_to_json(report), indent=2)
+        else:
+            rendered = json.dumps(build_sarif(sarif_findings(report)), indent=2)
+        if output_path:
+            Path(output_path).write_text(rendered + "\n", encoding="utf-8")
+            console.print(f"[green]{output_format} written to {output_path}[/green]")
+        else:
+            click.echo(rendered)
 
-    exit_with_decision(report.decision)
+    click.echo(decision_message(report.decision))
+    _exit_for_decision(report.decision, fail_on)
 
 
 def _print_report(report: DiffReport) -> None:

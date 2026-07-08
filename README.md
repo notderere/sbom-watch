@@ -27,6 +27,9 @@ sbom-watch diff old-sbom.json new-sbom.json
 # Compare and store a result for the dashboard
 sbom-watch diff old-sbom.json new-sbom.json --skip-enrichment --store
 
+# Use a policy file and fail the command on REVIEW as well as BLOCK
+sbom-watch diff old-sbom.json new-sbom.json --policy policy.yaml --fail-on review
+
 # Ingest and store a SBOM
 sbom-watch ingest sbom.json
 
@@ -59,10 +62,17 @@ sbom-watch:
     # Provide sbom-baseline.json from the target branch before this command.
     - sbom-watch ci diff sbom-baseline.json sbom.json --skip-enrichment --format sarif --output sbom-watch.sarif
   artifacts:
-    reports:
-      sast: sbom-watch.sarif
+    # GitLab's `reports: sast:` expects the gl-sast-report schema, not SARIF;
+    # publish the SARIF as a plain artifact instead.
+    paths:
+      - sbom-watch.sarif
   allow_failure: false
 ```
+
+`ci diff` supports `--format text|json|sarif` (json/sarif print to stdout unless
+`--output` is given), `--policy policy.yaml`, and `--fail-on warn|review|block`
+to control which decision level fails the job (default: `block`). See
+`docs/gitlab-ci-example.yml` for a complete pipeline.
 
 The package contains a polling monitor service module. The `monitor start` command is currently a configuration placeholder rather than a complete deployment workflow.
 

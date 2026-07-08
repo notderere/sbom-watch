@@ -35,6 +35,19 @@ class Decision(Enum):
     REVIEW = "review"
     BLOCK = "block"
 
+    @property
+    def rank(self) -> int:
+        """Escalation order for threshold comparisons (PASS < WARN < REVIEW < BLOCK)."""
+        return _DECISION_RANK[self]
+
+
+_DECISION_RANK: dict[Decision, int] = {
+    Decision.PASS: 0,
+    Decision.WARN: 1,
+    Decision.REVIEW: 2,
+    Decision.BLOCK: 3,
+}
+
 
 class DetectorType(Enum):
     TYPOSQUATTING = "typosquatting"

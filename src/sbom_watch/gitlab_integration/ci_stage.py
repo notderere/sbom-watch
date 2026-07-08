@@ -6,12 +6,14 @@ import json
 import os
 import sys
 from pathlib import Path
+from typing import Any
 from urllib.parse import urlparse
 
 import click
 import httpx
 
-from sbom_watch.models import Decision
+from sbom_watch import __version__
+from sbom_watch.models import Decision, DetectorType, DiffReport
 
 
 def _validate_gitlab_url(url: str) -> str:
@@ -65,23 +67,82 @@ def gitlab_env() -> dict[str, str]:
     }
 
 
-def exit_with_decision(decision: Decision) -> None:
-    if decision == Decision.BLOCK:
-        click.echo("sbom-watch: BLOCKED - critical supply-chain risks detected")
-        sys.exit(1)
-    elif decision == Decision.REVIEW:
-        click.echo("sbom-watch: REVIEW - findings require manual review")
-        sys.exit(0)
-    elif decision == Decision.WARN:
-        click.echo("sbom-watch: WARN - minor findings detected")
-        sys.exit(0)
-    else:
-        click.echo("sbom-watch: PASS - no significant risks detected")
-        sys.exit(0)
+_DECISION_MESSAGES: dict[Decision, str] = {
+    Decision.BLOCK: "sbom-watch: BLOCKED - critical supply-chain risks detected",
+    Decision.REVIEW: "sbom-watch: REVIEW - findings require manual review",
+    Decision.WARN: "sbom-watch: WARN - minor findings detected",
+    Decision.PASS: "sbom-watch: PASS - no significant risks detected",
+}
 
 
-def write_sarif(findings: list[dict[str, str]], output_path: str | Path) -> None:
-    sarif = {
+def decision_message(decision: Decision) -> str:
+    return _DECISION_MESSAGES[decision]
+
+
+def exit_with_decision(decision: Decision, fail_on: Decision = Decision.BLOCK) -> None:
+    click.echo(decision_message(decision))
+    sys.exit(1 if decision.rank >= fail_on.rank else 0)
+
+
+_RULE_DESCRIPTIONS: dict[str, str] = {
+    DetectorType.TYPOSQUATTING.value:
+        "Added package name is within edit distance of a popular package",
+    DetectorType.DEPENDENCY_CONFUSION.value:
+        "Added package matches an internal naming pattern",
+    DetectorType.YOUNG_PACKAGE.value:
+        "Added package was published very recently",
+    DetectorType.NEW_MAINTAINER.value:
+        "Version change accompanied by a maintainer-set change",
+    DetectorType.TRANSITIVE_BURST.value:
+        "Single added dependency pulls an unusually large transitive subtree",
+    DetectorType.CVE_INTRODUCED.value:
+        "Added or updated component carries known vulnerability advisories",
+}
+
+
+def sarif_findings(report: DiffReport) -> list[dict[str, str]]:
+    """Flatten report findings into the dicts consumed by build_sarif."""
+    findings: list[dict[str, str]] = []
+    for f in report.findings:
+        version = str(f.evidence.get("package_version") or f.evidence.get("version") or "")
+        findings.append(
+            {
+                "detector_type": f.detector_type.value,
+                "severity": f.severity.value,
+                "message": f.message,
+                "component_name": f.component_name,
+                "ecosystem": f.ecosystem,
+                "version": version,
+            }
+        )
+    return findings
+
+
+def build_sarif(findings: list[dict[str, str]]) -> dict[str, Any]:
+    rules = [
+        {
+            "id": detector.value,
+            "name": detector.value,
+            "shortDescription": {"text": _RULE_DESCRIPTIONS[detector.value]},
+        }
+        for detector in DetectorType
+    ]
+    results: list[dict[str, Any]] = []
+    for f in findings:
+        result: dict[str, Any] = {
+            "ruleId": f.get("detector_type", "unknown"),
+            "level": _sarif_level(f.get("severity", "medium")),
+            "message": {"text": f.get("message", "")},
+        }
+        component = f.get("component_name", "")
+        if component:
+            fingerprint = ":".join(
+                (f.get("detector_type", ""), f.get("ecosystem", ""),
+                 component, f.get("version", ""))
+            )
+            result["partialFingerprints"] = {"sbomWatch/finding": fingerprint}
+        results.append(result)
+    return {
         "$schema": "https://raw.githubusercontent.com/oasis-tcs/sarif-spec/master/Schemata/sarif-schema-2.1.0.json",
         "version": "2.1.0",
         "runs": [
@@ -89,22 +150,19 @@ def write_sarif(findings: list[dict[str, str]], output_path: str | Path) -> None
                 "tool": {
                     "driver": {
                         "name": "sbom-watch",
-                        "version": "0.1.0",
+                        "version": __version__,
                         "informationUri": "https://github.com/vladyslavdzysiuk/sbom-watch",
+                        "rules": rules,
                     }
                 },
-                "results": [
-                    {
-                        "ruleId": f.get("detector_type", "unknown"),
-                        "level": _sarif_level(f.get("severity", "medium")),
-                        "message": {"text": f.get("message", "")},
-                    }
-                    for f in findings
-                ],
+                "results": results,
             }
         ],
     }
-    Path(output_path).write_text(json.dumps(sarif, indent=2))
+
+
+def write_sarif(findings: list[dict[str, str]], output_path: str | Path) -> None:
+    Path(output_path).write_text(json.dumps(build_sarif(findings), indent=2))
 
 
 def _sarif_level(severity: str) -> str:
